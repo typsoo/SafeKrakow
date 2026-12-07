@@ -4,11 +4,14 @@ import dev.safekrakow.domain.model.Address;
 import dev.safekrakow.domain.model.KidsClub;
 import dev.safekrakow.domain.model.Nursery;
 import dev.safekrakow.domain.model.NurseryType;
+import dev.safekrakow.domain.model.Park;
+import dev.safekrakow.domain.model.ParkCategory;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.dto.krakow.KidsClubDto;
 import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.NurseryDto;
+import dev.safekrakow.importer.dto.krakow.ParkDto;
 import dev.safekrakow.importer.exception.DataParsingException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -72,11 +75,40 @@ public class KrakowOpenDataParser {
     return new Nursery(dto.name().trim(), address, capacity, type);
   }
 
+  public Park toPark(ParkDto dto, ParkCategory category) {
+    if (dto == null || dto.name() == null || dto.name().isBlank()) {
+      throw new DataParsingException("Park record is missing required 'Nazwa' field");
+    }
+    if (dto.district() == null || dto.district().isBlank()) {
+      throw new DataParsingException(
+          "Park record '%s' is missing required 'Dzielnica' field".formatted(dto.name()));
+    }
+
+    String name = normalizeWhitespace(dto.name());
+    String type = dto.type() == null ? "" : normalizeWhitespace(dto.type());
+    String district = normalizeWhitespace(dto.district());
+    double areaHa = toNonNegativeDouble(dto.areaHa(), name);
+
+    return new Park(name, type, district, areaHa, category);
+  }
+
   private static int toNonNegativeInt(Double value, String recordName) {
     if (value == null || value < 0) {
       throw new DataParsingException(
           "Invalid capacity value '%s' for '%s'".formatted(value, recordName));
     }
     return value.intValue();
+  }
+
+  private static double toNonNegativeDouble(Double value, String recordName) {
+    if (value == null || !Double.isFinite(value) || value < 0) {
+      throw new DataParsingException(
+          "Invalid area value '%s' for '%s'".formatted(value, recordName));
+    }
+    return value;
+  }
+
+  private static String normalizeWhitespace(String value) {
+    return value.trim().replaceAll("\\s+", " ");
   }
 }

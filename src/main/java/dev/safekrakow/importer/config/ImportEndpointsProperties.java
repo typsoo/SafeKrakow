@@ -8,7 +8,9 @@ public record ImportEndpointsProperties(
     KrakowTableEndpoint kidsClubs,
     KrakowTableEndpoint municipalNurseries,
     KrakowTableEndpoint privateNurseries,
-    KrakowTableEndpoint commissionedNurseries) {
+    KrakowTableEndpoint commissionedNurseries,
+    KrakowTableEndpoint cityParks,
+    KrakowTableEndpoint pocketParks) {
 
   public record KrakowTableEndpoint(String baseUrl, String tablePath, String metadataObjectName) {}
 }
