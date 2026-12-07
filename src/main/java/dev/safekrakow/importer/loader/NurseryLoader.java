@@ -11,8 +11,8 @@ import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.NurseryDto;
 import dev.safekrakow.importer.parser.KrakowOpenDataParser;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
@@ -37,15 +37,15 @@ public class NurseryLoader implements DataLoader<Nursery> {
 
   @Override
   public List<Nursery> load() {
-    List<Nursery> nurseries = new ArrayList<>();
-    nurseries.addAll(
-        loadTable("zlobki-samorzadowe", properties.municipalNurseries(), NurseryType.MUNICIPAL));
-    nurseries.addAll(
-        loadTable("zlobki-prywatne", properties.privateNurseries(), NurseryType.PRIVATE));
-    nurseries.addAll(
-        loadTable(
-            "zlobki-zlecenie-gmk", properties.commissionedNurseries(), NurseryType.COMMISSIONED));
-    return List.copyOf(nurseries);
+    return Stream.of(
+            loadTable("zlobki-samorzadowe", properties.municipalNurseries(), NurseryType.MUNICIPAL),
+            loadTable("zlobki-prywatne", properties.privateNurseries(), NurseryType.PRIVATE),
+            loadTable(
+                "zlobki-zlecenie-gmk",
+                properties.commissionedNurseries(),
+                NurseryType.COMMISSIONED))
+        .flatMap(List::stream)
+        .toList();
   }
 
   private List<Nursery> loadTable(

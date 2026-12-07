@@ -11,8 +11,8 @@ import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.ParkDto;
 import dev.safekrakow.importer.parser.KrakowOpenDataParser;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
@@ -37,10 +37,11 @@ public class ParkLoader implements DataLoader<Park> {
 
   @Override
   public List<Park> load() {
-    List<Park> parks = new ArrayList<>();
-    parks.addAll(loadTable("parki-miejskie", properties.cityParks(), ParkCategory.CITY));
-    parks.addAll(loadTable("parki-kieszonkowe", properties.pocketParks(), ParkCategory.POCKET));
-    return List.copyOf(parks);
+    return Stream.of(
+            loadTable("parki-miejskie", properties.cityParks(), ParkCategory.CITY),
+            loadTable("parki-kieszonkowe", properties.pocketParks(), ParkCategory.POCKET))
+        .flatMap(List::stream)
+        .toList();
   }
 
   private List<Park> loadTable(

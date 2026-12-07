@@ -1,18 +1,22 @@
 package dev.safekrakow.importer.parser;
 
 import dev.safekrakow.domain.model.Address;
+import dev.safekrakow.domain.model.Gender;
 import dev.safekrakow.domain.model.KidsClub;
 import dev.safekrakow.domain.model.Nursery;
 import dev.safekrakow.domain.model.NurseryType;
 import dev.safekrakow.domain.model.Park;
 import dev.safekrakow.domain.model.ParkCategory;
+import dev.safekrakow.domain.model.ResidentRecord;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.dto.krakow.KidsClubDto;
 import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.NurseryDto;
 import dev.safekrakow.importer.dto.krakow.ParkDto;
+import dev.safekrakow.importer.dto.krakow.ResidentDto;
 import dev.safekrakow.importer.exception.DataParsingException;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -90,6 +94,54 @@ public class KrakowOpenDataParser {
     double areaHa = toNonNegativeDouble(dto.areaHa(), name);
 
     return new Park(name, type, district, areaHa, category);
+  }
+
+  public ResidentRecord toResidentRecord(ResidentDto dto, int snapshotYear) {
+    if (dto == null) {
+      throw new DataParsingException("Resident record cannot be null");
+    }
+    if (dto.districtNumber() == null
+        || !Double.isFinite(dto.districtNumber())
+        || dto.districtNumber() <= 0) {
+      throw new DataParsingException(
+          "Invalid 'Nr_Dzielnicy' value '%s' in residents %d"
+              .formatted(dto.districtNumber(), snapshotYear));
+    }
+    if (dto.districtName() == null || dto.districtName().isBlank()) {
+      throw new DataParsingException(
+          "Resident record is missing required 'Dzielnica' field in %d".formatted(snapshotYear));
+    }
+    if (dto.birthYear() == null || dto.birthYear() < 1850 || dto.birthYear() > snapshotYear) {
+      throw new DataParsingException(
+          "Invalid 'Rok_Urodzenia' value '%s' in residents %d"
+              .formatted(dto.birthYear(), snapshotYear));
+    }
+    if (dto.count() == null || dto.count() < 0) {
+      throw new DataParsingException(
+          "Invalid 'Liczba_osób' value '%s' in residents %d".formatted(dto.count(), snapshotYear));
+    }
+
+    return new ResidentRecord(
+        snapshotYear,
+        dto.districtNumber().intValue(),
+        normalizeWhitespace(dto.districtName()),
+        parseGender(dto.gender(), snapshotYear),
+        dto.birthYear(),
+        dto.count());
+  }
+
+  private static Gender parseGender(String rawGender, int snapshotYear) {
+    if (rawGender == null || rawGender.isBlank()) {
+      throw new DataParsingException(
+          "Resident record is missing required 'Płeć' field in %d".formatted(snapshotYear));
+    }
+    return switch (rawGender.trim().toUpperCase(Locale.ROOT)) {
+      case "K" -> Gender.FEMALE;
+      case "M" -> Gender.MALE;
+      default ->
+          throw new DataParsingException(
+              "Unknown 'Płeć' value '%s' in residents %d".formatted(rawGender, snapshotYear));
+    };
   }
 
   private static int toNonNegativeInt(Double value, String recordName) {
