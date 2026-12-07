@@ -1,16 +1,19 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.Nursery;
-import dev.safekrakow.domain.model.NurseryType;
+import dev.safekrakow.domain.model.krakow.Nursery;
+import dev.safekrakow.domain.model.krakow.NurseryType;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;
 import dev.safekrakow.importer.client.KrakowOpenDataPayload;
-import dev.safekrakow.importer.completeness.KrakowOpenDataCompletenessValidator;
+import dev.safekrakow.importer.completeness.CompletenessValidator;
+import dev.safekrakow.importer.completeness.KrakowCompletenessCheck;
 import dev.safekrakow.importer.config.ImportEndpointsProperties;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.KrakowTableEndpoint;
 import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.NurseryDto;
-import dev.safekrakow.importer.parser.KrakowOpenDataParser;
+import dev.safekrakow.importer.parser.DataParser;
+import dev.safekrakow.importer.parser.krakow.KrakowJsonParser;
+import dev.safekrakow.importer.parser.krakow.NurseryParser;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +29,9 @@ public class NurseryLoader implements DataLoader<Nursery> {
       new TypeReference<>() {};
 
   private final KrakowOpenDataClient client;
-  private final KrakowOpenDataParser parser;
-  private final KrakowOpenDataCompletenessValidator completenessValidator;
+  private final KrakowJsonParser jsonParser;
+  private final DataParser<NurseryParser.Input, Nursery> nurseryParser;
+  private final CompletenessValidator<KrakowCompletenessCheck> completenessValidator;
   private final ImportEndpointsProperties properties;
 
   @Override
@@ -53,13 +57,16 @@ public class NurseryLoader implements DataLoader<Nursery> {
     KrakowOpenDataPayload payload = client.fetch(tableSourceName, endpoint);
 
     KrakowApiResponseDto<NurseryDto> dataResponse =
-        parser.parseDataResponse(tableSourceName, payload.dataJson(), RESPONSE_TYPE);
+        jsonParser.parseDataResponse(tableSourceName, payload.dataJson(), RESPONSE_TYPE);
     KrakowApiResponseDto<MetadataEntryDto> metadataResponse =
-        parser.parseMetadataResponse(tableSourceName, payload.metadataJson());
+        jsonParser.parseMetadataResponse(tableSourceName, payload.metadataJson());
 
     completenessValidator.validate(
-        tableSourceName, payload.expectedObjectName(), dataResponse, metadataResponse);
+        new KrakowCompletenessCheck(
+            tableSourceName, payload.expectedObjectName(), dataResponse, metadataResponse));
 
-    return dataResponse.value().stream().map(dto -> parser.toNursery(dto, type)).toList();
+    return dataResponse.value().stream()
+        .map(dto -> nurseryParser.parse(new NurseryParser.Input(dto, type)))
+        .toList();
   }
 }

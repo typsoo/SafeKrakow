@@ -1,4 +1,4 @@
-package dev.safekrakow.domain.model;
+package dev.safekrakow.domain.model.common;
 
 public record Address(
     String rawStreet,

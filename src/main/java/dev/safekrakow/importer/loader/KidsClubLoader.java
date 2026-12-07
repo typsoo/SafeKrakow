@@ -1,14 +1,16 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.KidsClub;
+import dev.safekrakow.domain.model.krakow.KidsClub;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;
 import dev.safekrakow.importer.client.KrakowOpenDataPayload;
-import dev.safekrakow.importer.completeness.KrakowOpenDataCompletenessValidator;
+import dev.safekrakow.importer.completeness.CompletenessValidator;
+import dev.safekrakow.importer.completeness.KrakowCompletenessCheck;
 import dev.safekrakow.importer.config.ImportEndpointsProperties;
 import dev.safekrakow.importer.dto.krakow.KidsClubDto;
 import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
-import dev.safekrakow.importer.parser.KrakowOpenDataParser;
+import dev.safekrakow.importer.parser.DataParser;
+import dev.safekrakow.importer.parser.krakow.KrakowJsonParser;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -23,8 +25,9 @@ public class KidsClubLoader implements DataLoader<KidsClub> {
       new TypeReference<>() {};
 
   private final KrakowOpenDataClient client;
-  private final KrakowOpenDataParser parser;
-  private final KrakowOpenDataCompletenessValidator completenessValidator;
+  private final KrakowJsonParser jsonParser;
+  private final DataParser<KidsClubDto, KidsClub> kidsClubParser;
+  private final CompletenessValidator<KrakowCompletenessCheck> completenessValidator;
   private final ImportEndpointsProperties properties;
 
   @Override
@@ -37,13 +40,14 @@ public class KidsClubLoader implements DataLoader<KidsClub> {
     KrakowOpenDataPayload payload = client.fetch(SOURCE_NAME, properties.kidsClubs());
 
     KrakowApiResponseDto<KidsClubDto> dataResponse =
-        parser.parseDataResponse(SOURCE_NAME, payload.dataJson(), RESPONSE_TYPE);
+        jsonParser.parseDataResponse(SOURCE_NAME, payload.dataJson(), RESPONSE_TYPE);
     KrakowApiResponseDto<MetadataEntryDto> metadataResponse =
-        parser.parseMetadataResponse(SOURCE_NAME, payload.metadataJson());
+        jsonParser.parseMetadataResponse(SOURCE_NAME, payload.metadataJson());
 
     completenessValidator.validate(
-        SOURCE_NAME, payload.expectedObjectName(), dataResponse, metadataResponse);
+        new KrakowCompletenessCheck(
+            SOURCE_NAME, payload.expectedObjectName(), dataResponse, metadataResponse));
 
-    return dataResponse.value().stream().map(parser::toKidsClub).toList();
+    return dataResponse.value().stream().map(kidsClubParser::parse).toList();
   }
 }

@@ -7,20 +7,21 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
-public class KrakowOpenDataCompletenessValidator {
+public class KrakowOpenDataCompletenessValidator
+    implements CompletenessValidator<KrakowCompletenessCheck> {
 
-  public void validate(
-      String sourceName,
-      String expectedObjectName,
-      KrakowApiResponseDto<?> dataResponse,
-      KrakowApiResponseDto<MetadataEntryDto> metadataResponse) {
+  @Override
+  public void validate(KrakowCompletenessCheck input) {
+    String sourceName = input.sourceName();
+    KrakowApiResponseDto<?> dataResponse = input.dataResponse();
     if (dataResponse == null || dataResponse.value() == null) {
       throw new IncompleteDataException(sourceName, null, 0, "Missing 'value' in data response");
     }
 
     int actualRows = dataResponse.value().size();
     long expectedRows =
-        findExpectedRows(sourceName, expectedObjectName, metadataResponse, actualRows);
+        findExpectedRows(
+            sourceName, input.expectedObjectName(), input.metadataResponse(), actualRows);
 
     if (actualRows != expectedRows) {
       throw new IncompleteDataException(

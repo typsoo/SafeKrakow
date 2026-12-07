@@ -1,15 +1,18 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.ResidentRecord;
+import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;
 import dev.safekrakow.importer.client.KrakowOpenDataPayload;
-import dev.safekrakow.importer.completeness.KrakowOpenDataCompletenessValidator;
+import dev.safekrakow.importer.completeness.CompletenessValidator;
+import dev.safekrakow.importer.completeness.KrakowCompletenessCheck;
 import dev.safekrakow.importer.config.ImportEndpointsProperties;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.KrakowTableEndpoint;
 import dev.safekrakow.importer.dto.krakow.KrakowApiResponseDto;
 import dev.safekrakow.importer.dto.krakow.MetadataEntryDto;
 import dev.safekrakow.importer.dto.krakow.ResidentDto;
-import dev.safekrakow.importer.parser.KrakowOpenDataParser;
+import dev.safekrakow.importer.parser.DataParser;
+import dev.safekrakow.importer.parser.krakow.KrakowJsonParser;
+import dev.safekrakow.importer.parser.krakow.ResidentParser;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -25,8 +28,9 @@ public class ResidentLoader implements DataLoader<ResidentRecord> {
       new TypeReference<>() {};
 
   private final KrakowOpenDataClient client;
-  private final KrakowOpenDataParser parser;
-  private final KrakowOpenDataCompletenessValidator completenessValidator;
+  private final KrakowJsonParser jsonParser;
+  private final DataParser<ResidentParser.Input, ResidentRecord> residentParser;
+  private final CompletenessValidator<KrakowCompletenessCheck> completenessValidator;
   private final ImportEndpointsProperties properties;
 
   @Override
@@ -49,15 +53,16 @@ public class ResidentLoader implements DataLoader<ResidentRecord> {
     KrakowOpenDataPayload payload = client.fetch(tableSourceName, endpoint);
 
     KrakowApiResponseDto<ResidentDto> dataResponse =
-        parser.parseDataResponse(tableSourceName, payload.dataJson(), RESPONSE_TYPE);
+        jsonParser.parseDataResponse(tableSourceName, payload.dataJson(), RESPONSE_TYPE);
     KrakowApiResponseDto<MetadataEntryDto> metadataResponse =
-        parser.parseMetadataResponse(tableSourceName, payload.metadataJson());
+        jsonParser.parseMetadataResponse(tableSourceName, payload.metadataJson());
 
     completenessValidator.validate(
-        tableSourceName, payload.expectedObjectName(), dataResponse, metadataResponse);
+        new KrakowCompletenessCheck(
+            tableSourceName, payload.expectedObjectName(), dataResponse, metadataResponse));
 
     return dataResponse.value().stream()
-        .map(dto -> parser.toResidentRecord(dto, snapshotYear))
+        .map(dto -> residentParser.parse(new ResidentParser.Input(dto, snapshotYear)))
         .toList();
   }
 }

@@ -13,7 +13,10 @@ public record ImportEndpointsProperties(
     KrakowTableEndpoint pocketParks,
     KrakowTableEndpoint residents2023,
     KrakowTableEndpoint residents2024,
-    KrakowTableEndpoint residents2025) {
+    KrakowTableEndpoint residents2025,
+    MsipDistrictsEndpoint msipDistricts) {
 
   public record KrakowTableEndpoint(String baseUrl, String tablePath, String metadataObjectName) {}
+
+  public record MsipDistrictsEndpoint(String url, int expectedCount) {}
 }

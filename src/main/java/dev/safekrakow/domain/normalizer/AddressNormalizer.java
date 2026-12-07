@@ -1,6 +1,6 @@
 package dev.safekrakow.domain.normalizer;
 
-import dev.safekrakow.domain.model.Address;
+import dev.safekrakow.domain.model.common.Address;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
