@@ -14,9 +14,13 @@ public record ImportEndpointsProperties(
     KrakowTableEndpoint residents2023,
     KrakowTableEndpoint residents2024,
     KrakowTableEndpoint residents2025,
-    MsipDistrictsEndpoint msipDistricts) {
+    MsipDistrictsEndpoint msipDistricts,
+    SioResourceEndpoint sioPreschools2024,
+    SioResourceEndpoint sioPreschools2025) {
 
   public record KrakowTableEndpoint(String baseUrl, String tablePath, String metadataObjectName) {}
 
   public record MsipDistrictsEndpoint(String url, int expectedCount) {}
+
+  public record SioResourceEndpoint(String metadataUrl) {}
 }

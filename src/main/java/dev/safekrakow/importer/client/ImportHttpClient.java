@@ -32,4 +32,19 @@ public class ImportHttpClient {
           "Failed to fetch data for source '%s' from %s".formatted(sourceName, uri), ex);
     }
   }
+
+  public byte[] fetchBytes(String sourceName, URI uri) {
+    log.info("Fetching binary '{}' from {}", sourceName, uri);
+
+    try {
+      byte[] body = restClient.get().uri(uri).retrieve().body(byte[].class);
+      if (body == null || body.length == 0) {
+        throw new IncompleteDataException(sourceName, null, 0, "Empty response body from " + uri);
+      }
+      return body;
+    } catch (RestClientException ex) {
+      throw new ImportException(
+          "Failed to fetch binary data for source '%s' from %s".formatted(sourceName, uri), ex);
+    }
+  }
 }
