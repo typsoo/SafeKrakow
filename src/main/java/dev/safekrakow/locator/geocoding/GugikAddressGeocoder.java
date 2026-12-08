@@ -161,7 +161,7 @@ public class GugikAddressGeocoder implements AddressGeocoder {
     }
     try {
       return Double.parseDouble(raw.trim().replace(',', '.'));
-    } catch (NumberFormatException ex) {
+    } catch (NumberFormatException _) {
       return null;
     }
   }

@@ -25,11 +25,11 @@ import org.springframework.stereotype.Service;
 public class ParkLocator implements Locator<Park, LocatedPark> {
 
   private static final Pattern TOKEN_SPLIT_PATTERN =
-      Pattern.compile("\\s*[,;/&|]\\s*|(?<=\\S)\\s+i\\s+(?=\\S)");
+      Pattern.compile("[,;/&|]|(?<=\\S)\\s+i\\s+(?=\\S)");
   private static final Pattern PREFIX_PATTERN =
       Pattern.compile("^(?:dzielnice|dzielnica|dz\\.|dz|d-)\\s*", Pattern.CASE_INSENSITIVE);
   private static final Pattern LEADING_CODE_PATTERN =
-      Pattern.compile("^([IVXLCDM]+|\\d+)\\s*(?:[-–]\\s*)?(.*)$", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("^([IVXLCDM]+|\\d+)([\\s\\-–].*)?$", Pattern.CASE_INSENSITIVE);
   private static final Pattern NUMERAL_RANGE_SPLIT_PATTERN =
       Pattern.compile("^([IVXLCDM]+|\\d+)\\s*[-–]\\s*([IVXLCDM]+|\\d+)$", Pattern.CASE_INSENSITIVE);
   private static final Pattern COMBINING_MARKS_PATTERN = Pattern.compile("\\p{M}+");
@@ -54,10 +54,9 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
     List<UnlocatedItem<Park>> unlocated = new ArrayList<>();
 
     for (Park park : parks) {
-      if (park == null) {
-        continue;
+      if (park != null) {
+        locateSingle(park, lookup, located, unlocated);
       }
-      locateSingle(park, lookup, located, unlocated);
     }
 
     log.info(
@@ -89,29 +88,9 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
 
     for (String rawToken : rawTokens) {
       String token = rawToken.trim();
-      if (token.isEmpty()) {
-        continue;
+      if (!token.isEmpty()) {
+        resolveToken(token, lookup, matched, unmatchedTokens);
       }
-
-      Optional<DistrictBoundary> singleMatch = lookup.resolve(token);
-      if (singleMatch.isPresent()) {
-        matched.add(singleMatch.get());
-        continue;
-      }
-
-      String stripped = stripPrefix(token);
-      Matcher rangeMatcher = NUMERAL_RANGE_SPLIT_PATTERN.matcher(stripped);
-      if (rangeMatcher.matches()) {
-        Optional<DistrictBoundary> first = lookup.resolve(rangeMatcher.group(1));
-        Optional<DistrictBoundary> second = lookup.resolve(rangeMatcher.group(2));
-        if (first.isPresent() && second.isPresent()) {
-          matched.add(first.get());
-          matched.add(second.get());
-          continue;
-        }
-      }
-
-      unmatchedTokens.add(token);
     }
 
     if (matched.isEmpty() || !unmatchedTokens.isEmpty()) {
@@ -129,22 +108,45 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
             park.name(), park.type(), List.copyOf(matched), park.areaHa(), park.category()));
   }
 
+  private static void resolveToken(
+      String token,
+      DistrictLookup lookup,
+      Set<DistrictBoundary> matched,
+      List<String> unmatchedTokens) {
+    Optional<DistrictBoundary> singleMatch = lookup.resolve(token);
+    if (singleMatch.isPresent()) {
+      matched.add(singleMatch.get());
+      return;
+    }
+
+    String stripped = stripPrefix(token);
+    Matcher rangeMatcher = NUMERAL_RANGE_SPLIT_PATTERN.matcher(stripped);
+    if (rangeMatcher.matches()) {
+      Optional<DistrictBoundary> first = lookup.resolve(rangeMatcher.group(1));
+      Optional<DistrictBoundary> second = lookup.resolve(rangeMatcher.group(2));
+      if (first.isPresent() && second.isPresent()) {
+        matched.add(first.get());
+        matched.add(second.get());
+        return;
+      }
+    }
+
+    unmatchedTokens.add(token);
+  }
+
   private static String stripPrefix(String token) {
     return PREFIX_PATTERN.matcher(token.trim()).replaceFirst("").trim();
   }
 
-  private static String normalizeName(String value) {
-    String replaced =
-        value
-            .trim()
-            .replace('ł', 'l')
-            .replace('Ł', 'L')
-            .replace('–', '-')
-            .replace('—', '-')
-            .replaceAll("\\s*-\\s*", "-")
-            .replaceAll("\\s+", " ");
-    String decomposed = Normalizer.normalize(replaced, Normalizer.Form.NFD);
-    return COMBINING_MARKS_PATTERN.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
+  private static String stripLeadingDash(String value) {
+    if (value == null) {
+      return "";
+    }
+    String trimmed = value.trim();
+    if (!trimmed.isEmpty() && (trimmed.charAt(0) == '-' || trimmed.charAt(0) == '–')) {
+      return trimmed.substring(1).trim();
+    }
+    return trimmed;
   }
 
   private static final class DistrictLookup {
@@ -197,7 +199,7 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
       Matcher leadingCode = LEADING_CODE_PATTERN.matcher(cleaned);
       if (leadingCode.matches()) {
         String code = leadingCode.group(1);
-        String remainder = leadingCode.group(2).trim();
+        String remainder = stripLeadingDash(leadingCode.group(2));
         DistrictBoundary byCode = matchCode(code);
         if (byCode != null
             && (remainder.isEmpty()
@@ -225,9 +227,25 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
       try {
         int id = Integer.parseInt(value);
         return byId.get(id);
-      } catch (NumberFormatException ignored) {
+      } catch (NumberFormatException _) {
         return null;
       }
+    }
+
+    private static String normalizeName(String value) {
+      String replaced =
+          value
+              .trim()
+              .replace('ł', 'l')
+              .replace('Ł', 'L')
+              .replace('–', '-')
+              .replace('—', '-')
+              .replaceAll("\\s+", " ")
+              .replace(" - ", "-")
+              .replace(" -", "-")
+              .replace("- ", "-");
+      String decomposed = Normalizer.normalize(replaced, Normalizer.Form.NFD);
+      return COMBINING_MARKS_PATTERN.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
     }
   }
 }

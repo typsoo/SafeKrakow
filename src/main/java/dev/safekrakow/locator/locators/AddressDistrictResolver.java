@@ -23,6 +23,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class AddressDistrictResolver {
 
+  private static final String SKIPPING_LOG_TEMPLATE = "Skipping {} '{}': {}";
+
   private final AddressGeocoder addressGeocoder;
   private final DistrictPolygonLocator districtPolygonLocator;
 
@@ -40,20 +42,14 @@ class AddressDistrictResolver {
     List<DistrictBoundary> safeDistricts = districts == null ? List.of() : districts;
     List<L> located = new ArrayList<>();
     List<UnlocatedItem<S>> unlocated = new ArrayList<>();
+    LocationContext<S, L> context =
+        new LocationContext<>(entityType, safeDistricts, mapper, located, unlocated);
 
     for (S item : items) {
       if (item == null) {
         continue;
       }
-      locateSingle(
-          entityType,
-          item,
-          nameExtractor.apply(item),
-          addressExtractor.apply(item),
-          safeDistricts,
-          mapper,
-          located,
-          unlocated);
+      locateSingle(item, nameExtractor.apply(item), addressExtractor.apply(item), context);
     }
 
     log.info(
@@ -67,51 +63,48 @@ class AddressDistrictResolver {
   }
 
   private <S, L> void locateSingle(
-      String entityType,
-      S item,
-      String itemName,
-      Address address,
-      List<DistrictBoundary> districts,
-      BiFunction<S, DistrictBoundary, L> mapper,
-      List<L> located,
-      List<UnlocatedItem<S>> unlocated) {
+      S item, String itemName, Address address, LocationContext<S, L> context) {
     if (!hasLocatableAddress(address)) {
       String details = "Missing street or house number in address: " + address;
-      log.warn("Skipping {} '{}': {}", entityType, itemName, details);
-      unlocated.add(
-          new UnlocatedItem<>(item, null, LocationFailureReason.INCOMPLETE_ADDRESS, details));
+      log.warn(SKIPPING_LOG_TEMPLATE, context.entityType(), itemName, details);
+      context
+          .unlocated()
+          .add(new UnlocatedItem<>(item, null, LocationFailureReason.INCOMPLETE_ADDRESS, details));
       return;
     }
 
     GeocodingResult geocodingResult = addressGeocoder.geocode(address);
     switch (geocodingResult) {
-      case GeocodingResult.Found found -> {
-        Point2D coordinates = found.coordinates();
+      case GeocodingResult.Found(Point2D coordinates, double _) -> {
         Optional<DistrictBoundary> matchedDistrict =
-            districtPolygonLocator.findDistrict(coordinates, districts);
+            districtPolygonLocator.findDistrict(coordinates, context.districts());
         if (matchedDistrict.isPresent()) {
-          located.add(mapper.apply(item, matchedDistrict.get()));
+          context.located().add(context.mapper().apply(item, matchedDistrict.get()));
         } else {
           String details =
               "Geocoded point (x=%.2f, y=%.2f) did not match any district boundary"
                   .formatted(coordinates.x(), coordinates.y());
-          log.warn("Skipping {} '{}': {}", entityType, itemName, details);
-          unlocated.add(
-              new UnlocatedItem<>(
-                  item, coordinates, LocationFailureReason.DISTRICT_NOT_FOUND, details));
+          log.warn(SKIPPING_LOG_TEMPLATE, context.entityType(), itemName, details);
+          context
+              .unlocated()
+              .add(
+                  new UnlocatedItem<>(
+                      item, coordinates, LocationFailureReason.DISTRICT_NOT_FOUND, details));
         }
       }
-      case GeocodingResult.NotFound notFound -> {
-        log.warn("Skipping {} '{}': {}", entityType, itemName, notFound.details());
-        unlocated.add(
-            new UnlocatedItem<>(
-                item, null, LocationFailureReason.GEOCODING_NOT_FOUND, notFound.details()));
+      case GeocodingResult.NotFound(String details) -> {
+        log.warn(SKIPPING_LOG_TEMPLATE, context.entityType(), itemName, details);
+        context
+            .unlocated()
+            .add(
+                new UnlocatedItem<>(
+                    item, null, LocationFailureReason.GEOCODING_NOT_FOUND, details));
       }
-      case GeocodingResult.Error error -> {
-        log.warn("Skipping {} '{}': {}", entityType, itemName, error.details());
-        unlocated.add(
-            new UnlocatedItem<>(
-                item, null, LocationFailureReason.GEOCODING_ERROR, error.details()));
+      case GeocodingResult.Error(String details) -> {
+        log.warn(SKIPPING_LOG_TEMPLATE, context.entityType(), itemName, details);
+        context
+            .unlocated()
+            .add(new UnlocatedItem<>(item, null, LocationFailureReason.GEOCODING_ERROR, details));
       }
     }
   }
@@ -126,4 +119,11 @@ class AddressDistrictResolver {
     boolean hasHouseNumber = address.houseNumber() != null && !address.houseNumber().isBlank();
     return hasStreet && hasHouseNumber;
   }
+
+  private record LocationContext<S, L>(
+      String entityType,
+      List<DistrictBoundary> districts,
+      BiFunction<S, DistrictBoundary, L> mapper,
+      List<L> located,
+      List<UnlocatedItem<S>> unlocated) {}
 }

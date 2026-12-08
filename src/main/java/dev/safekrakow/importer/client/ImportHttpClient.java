@@ -102,7 +102,7 @@ public class ImportHttpClient {
     }
     try {
       Thread.sleep(delayMs);
-    } catch (InterruptedException ex) {
+    } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
       throw new ImportException(
           "Interrupted while retrying fetch for source '%s' from %s".formatted(sourceName, uri),
