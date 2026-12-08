@@ -54,11 +54,19 @@ public class CachingAddressGeocoder implements AddressGeocoder {
     }
 
     GeocodingResult result = delegate.geocode(address);
-    if (result instanceof GeocodingResult.Found || result instanceof GeocodingResult.NotFound) {
+    if (isCacheable(result)) {
       entries.put(key, CachedGeocodingEntry.fromResult(result));
       persistCache(entries);
     }
     return result;
+  }
+
+  private static boolean isCacheable(GeocodingResult result) {
+    return switch (result) {
+      case GeocodingResult.Found _, GeocodingResult.NotFound _ -> true;
+      case GeocodingResult.Error(String details) ->
+          details != null && details.startsWith("Failed to parse GUGiK response");
+    };
   }
 
   private Map<String, CachedGeocodingEntry> getOrLoadCache() {

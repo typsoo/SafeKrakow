@@ -34,7 +34,7 @@ class MarkdownSummaryFormatterTest {
                     "Przedszkole",
                     "Przedszkole | Test",
                     LocationFailureReason.GEOCODING_NOT_FOUND,
-                    "No match")));
+                    "Line 1\nLine 2")));
     List<TotalsCheck> checks =
         List.of(
             new TotalsCheck("Przedszkola", 10, 1, 11, true),
@@ -51,7 +51,8 @@ class MarkdownSummaryFormatterTest {
         .contains("| - | **Nieprzypisane** | 1 | 0 | 0 | 0 | 0 | 0.00 | 0 | 0 |")
         .contains("| Przedszkola | 10 | 1 | 11 | 11 | OK |")
         .contains("| Powierzchnia parków (ha) | 25.50 | 0.00 | 25.50 | 25.50 | OK |")
-        .contains("Przedszkole \\| Test");
+        .contains("Przedszkole \\| Test")
+        .contains("Line 1 Line 2");
   }
 
   @Test

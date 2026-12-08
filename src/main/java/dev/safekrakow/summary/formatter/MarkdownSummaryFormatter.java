@@ -113,10 +113,10 @@ public class MarkdownSummaryFormatter implements SummaryFormatter {
           String.format(
               Locale.ROOT,
               "| %s | %s | %s | %s |%n",
-              escapePipes(entry.category()),
-              escapePipes(entry.name()),
+              sanitizeCell(entry.category()),
+              sanitizeCell(entry.name()),
               entry.reason(),
-              escapePipes(entry.details())));
+              sanitizeCell(entry.details())));
     }
   }
 
@@ -127,7 +127,10 @@ public class MarkdownSummaryFormatter implements SummaryFormatter {
     return String.format(Locale.ROOT, "%.2f", value);
   }
 
-  private static String escapePipes(String value) {
-    return value == null ? "" : value.replace("|", "\\|");
+  private static String sanitizeCell(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ').replace("|", "\\|");
   }
 }

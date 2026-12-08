@@ -56,6 +56,7 @@ class CachingAddressGeocoderTest {
     LocalSnapshotStore store =
         new LocalSnapshotStore(new StorageProperties(tempDir, false), jsonMapper);
     AtomicInteger notFoundCalls = new AtomicInteger();
+    AtomicInteger parseErrorCalls = new AtomicInteger();
     AtomicInteger errorCalls = new AtomicInteger();
 
     AddressGeocoder delegate =
@@ -64,17 +65,26 @@ class CachingAddressGeocoderTest {
             notFoundCalls.incrementAndGet();
             return new GeocodingResult.NotFound("No match");
           }
+          if ("Krzywa".equals(address.normalizedStreet())) {
+            parseErrorCalls.incrementAndGet();
+            return new GeocodingResult.Error("Failed to parse GUGiK response for 'Krzywa'");
+          }
           errorCalls.incrementAndGet();
-          return new GeocodingResult.Error("HTTP 503");
+          return new GeocodingResult.Error("GUGiK HTTP error: 503");
         };
 
     CachingAddressGeocoder geocoder = new CachingAddressGeocoder(delegate, store);
     Address notFoundAddr = new Address("ul. Nieznana", "Nieznana", "1", null, null);
+    Address parseErrorAddr = new Address("ul. Krzywa", "Krzywa", "2", null, null);
     Address errorAddr = new Address("ul. Awaria", "Awaria", "5", null, null);
 
     assertThat(geocoder.geocode(notFoundAddr)).isInstanceOf(GeocodingResult.NotFound.class);
     assertThat(geocoder.geocode(notFoundAddr)).isInstanceOf(GeocodingResult.NotFound.class);
     assertThat(notFoundCalls.get()).isEqualTo(1);
+
+    assertThat(geocoder.geocode(parseErrorAddr)).isInstanceOf(GeocodingResult.Error.class);
+    assertThat(geocoder.geocode(parseErrorAddr)).isInstanceOf(GeocodingResult.Error.class);
+    assertThat(parseErrorCalls.get()).isEqualTo(1);
 
     assertThat(geocoder.geocode(errorAddr)).isInstanceOf(GeocodingResult.Error.class);
     assertThat(geocoder.geocode(errorAddr)).isInstanceOf(GeocodingResult.Error.class);
