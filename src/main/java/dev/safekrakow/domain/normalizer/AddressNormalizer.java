@@ -25,6 +25,7 @@ public class AddressNormalizer {
 
   public Address normalize(
       String rawStreet, String houseNumber, String apartmentNumber, String postcode) {
+
     return new Address(
         clean(rawStreet),
         normalizeStreet(rawStreet),
