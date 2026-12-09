@@ -1,0 +1,12 @@
+{
+  "value": [
+    {
+      "object_name": "Parki_miejskie_powierzchnia",
+      "number_of_rows": 2
+    },
+    {
+      "object_name": "Parki_kieszonkowe_powierzchnia",
+      "number_of_rows": 2
+    }
+  ]
+}
