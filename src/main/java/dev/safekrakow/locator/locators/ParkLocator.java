@@ -24,8 +24,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class ParkLocator implements Locator<Park, LocatedPark> {
 
-  private static final Pattern TOKEN_SPLIT_PATTERN =
-      Pattern.compile("[,;/&|]|(?<=\\S)\\s+i\\s+(?=\\S)");
+  private static final Pattern DELIMITER_SPLIT_PATTERN = Pattern.compile("[,;/&|]");
+  private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
   private static final Pattern PREFIX_PATTERN =
       Pattern.compile("^(?:dzielnice|dzielnica|dz\\.|dz|d-)\\s*", Pattern.CASE_INSENSITIVE);
   private static final Pattern LEADING_CODE_PATTERN =
@@ -82,15 +82,12 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
       return;
     }
 
-    String[] rawTokens = TOKEN_SPLIT_PATTERN.split(rawDistrict.trim());
+    List<String> tokens = splitTokens(rawDistrict);
     Set<DistrictBoundary> matched = new LinkedHashSet<>();
     List<String> unmatchedTokens = new ArrayList<>();
 
-    for (String rawToken : rawTokens) {
-      String token = rawToken.trim();
-      if (!token.isEmpty()) {
-        resolveToken(token, lookup, matched, unmatchedTokens);
-      }
+    for (String token : tokens) {
+      resolveToken(token, lookup, matched, unmatchedTokens);
     }
 
     if (matched.isEmpty() || !unmatchedTokens.isEmpty()) {
@@ -134,19 +131,25 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
     unmatchedTokens.add(token);
   }
 
-  private static String stripPrefix(String token) {
-    return PREFIX_PATTERN.matcher(token.trim()).replaceFirst("").trim();
+  private static List<String> splitTokens(String rawDistrict) {
+    List<String> result = new ArrayList<>();
+    for (String segment : DELIMITER_SPLIT_PATTERN.split(rawDistrict.trim())) {
+      String collapsed = WHITESPACE_PATTERN.matcher(segment.trim()).replaceAll(" ");
+      if (collapsed.isEmpty()) {
+        continue;
+      }
+      for (String part : collapsed.split(" i ")) {
+        String token = part.trim();
+        if (!token.isEmpty()) {
+          result.add(token);
+        }
+      }
+    }
+    return result;
   }
 
-  private static String stripLeadingDash(String value) {
-    if (value == null) {
-      return "";
-    }
-    String trimmed = value.trim();
-    if (!trimmed.isEmpty() && (trimmed.charAt(0) == '-' || trimmed.charAt(0) == '–')) {
-      return trimmed.substring(1).trim();
-    }
-    return trimmed;
+  private static String stripPrefix(String token) {
+    return PREFIX_PATTERN.matcher(token.trim()).replaceFirst("").trim();
   }
 
   private static final class DistrictLookup {
@@ -230,6 +233,17 @@ public class ParkLocator implements Locator<Park, LocatedPark> {
       } catch (NumberFormatException _) {
         return null;
       }
+    }
+
+    private static String stripLeadingDash(String value) {
+      if (value == null) {
+        return "";
+      }
+      String trimmed = value.trim();
+      if (!trimmed.isEmpty() && (trimmed.charAt(0) == '-' || trimmed.charAt(0) == '–')) {
+        return trimmed.substring(1).trim();
+      }
+      return trimmed;
     }
 
     private static String normalizeName(String value) {
