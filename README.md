@@ -32,9 +32,9 @@ Wszystkie testy działają w pełni **offline** na zapisanych fiksturach w `src/
 ## Lokalne przechowywanie danych w katalogu `data/`
 
 Pliki zapisuje `LocalSnapshotStore` w strukturze `<kategoria>/<źródło>_<okres-lub-data>.<rozszerzenie>`:
-- `data/krakow/<tabela>_<data-stanu>.json` oraz `*-metadata_<data-stanu>.json` — odpowiedzi portalu Otwarte Dane Krakowa. **Data stanu** pochodzi z opisu zbioru w konfiguracji `application.properties`, a nie z pola `last_refresh` API.
-- `data/msip/dzielnice_<data-stanu>.json` — granice 18 dzielnic z MSIP w układzie PL-1992, czyli EPSG:2180.
-- `data/sio/przedszkola_<rok-szkolny>.json` — oczyszczony zrzut przedszkoli z SIO dla lat szkolnych `2024-25` i `2025-26`. **Surowy plik `.xlsx` nie jest zapisywany na dysk**. Dane kontaktowe, takie jak telefony, adresy e-mail i organ prowadzący, są odrzucane podczas parsowania strumieniowego i nie trafiają ani do plików, ani do modelu domenowego.
+- `data/krakow/<tabela>_<data-stanu>.json` oraz `*-metadata_<data-stanu>.json` — odpowiedzi portalu Otwarte Dane Krakowa.
+- `data/msip/dzielnice_<data-stanu>.json` — granice 18 dzielnic z MSIP w układzie EPSG:2180.
+- `data/sio/przedszkola_<rok-szkolny>.json` — oczyszczony zrzut przedszkoli z SIO dla lat szkolnych `2024-25` i `2025-26`. Surowy plik `.xlsx` nie jest zapisywany na dysk. Dane kontaktowe, takie jak telefony, adresy e-mail i organ prowadzący, są odrzucane podczas parsowania strumieniowego i nie trafiają ani do plików, ani do modelu domenowego.
 - `data/geocoding/gugik-addresses_cache.json` — lokalny cache wyników geokodowania GUGiK. Błędy przejściowe sieci nie są cache'owane.
 - `data/summary/import-summary_latest.md` — wygenerowane podsumowanie importu w formacie Markdown.
 
