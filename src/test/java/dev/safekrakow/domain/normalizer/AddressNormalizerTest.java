@@ -22,27 +22,15 @@ class AddressNormalizerTest {
     "'Osiedle 2 Pułku Lotniczego', '2 Pułku Lotniczego'",
     "'pl. Wszystkich Świętych', 'Wszystkich Świętych'",
     "'pl. Plac gen. Władysława Sikorskiego', 'gen. Władysława Sikorskiego'",
-    "'Wiedeńska', 'Wiedeńska'"
-  })
-  void shouldRemoveRoadTypePrefixesAndNormalizeWhitespace(String rawStreet, String expectedStreet) {
-    // given
-
-    // when
-    String result = normalizer.normalizeStreet(rawStreet);
-
-    // then
-    assertThat(result).isEqualTo(expectedStreet);
-  }
-
-  @ParameterizedTest
-  @CsvSource({
+    "'Wiedeńska', 'Wiedeńska'",
     "'św. Marka', 'św. Marka'",
     "'ks. Józefa Meiera', 'ks. Józefa Meiera'",
     "'gen. Józefa Bema', 'gen. Józefa Bema'",
     "'dr. Jana Piltza', 'dr. Jana Piltza'",
     "'prof. Michała Życzkowskiego', 'prof. Michała Życzkowskiego'"
   })
-  void shouldKeepTitlePrefixesThatArePartOfStreetName(String rawStreet, String expectedStreet) {
+  void shouldRemoveRoadTypePrefixesKeepTitlesAndNormalizeWhitespace(
+      String rawStreet, String expectedStreet) {
     // given
 
     // when

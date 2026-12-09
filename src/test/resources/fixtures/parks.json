@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "Nazwa": "Planty",
+      "Typ": "Park miejski",
+      "Dzielnica": "I",
+      "Powierzchnia_ha": 21.0
+    },
+    {
+      "NAZWA": "Bulwary Wisły",
+      "TYP": "Park miejski",
+      "DZIELNICA": "I, II",
+      "POW_HA": 30.5
+    }
+  ]
+}

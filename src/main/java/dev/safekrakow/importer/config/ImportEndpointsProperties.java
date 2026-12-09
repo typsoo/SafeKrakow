@@ -18,9 +18,10 @@ public record ImportEndpointsProperties(
     SioResourceEndpoint sioPreschools2024,
     SioResourceEndpoint sioPreschools2025) {
 
-  public record KrakowTableEndpoint(String baseUrl, String tablePath, String metadataObjectName) {}
+  public record KrakowTableEndpoint(
+      String baseUrl, String tablePath, String metadataObjectName, String dataDate) {}
 
-  public record MsipDistrictsEndpoint(String url, int expectedCount) {}
+  public record MsipDistrictsEndpoint(String url, int expectedCount, String dataDate) {}
 
   public record SioResourceEndpoint(String metadataUrl) {}
 }
