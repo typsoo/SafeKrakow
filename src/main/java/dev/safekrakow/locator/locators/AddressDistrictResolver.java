@@ -75,7 +75,7 @@ class AddressDistrictResolver {
 
     GeocodingResult geocodingResult = addressGeocoder.geocode(address);
     switch (geocodingResult) {
-      case GeocodingResult.Found(Point2D coordinates, double _) -> {
+      case GeocodingResult.Found(Point2D coordinates, _) -> {
         Optional<DistrictBoundary> matchedDistrict =
             districtPolygonLocator.findDistrict(coordinates, context.districts());
         if (matchedDistrict.isPresent()) {
