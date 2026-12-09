@@ -25,12 +25,12 @@ public class LocalSnapshotStore implements SnapshotStore {
 
   @Override
   public Optional<String> read(SnapshotKey key) {
+    Path targetPath = resolveSafePath(key);
     if (properties.refresh()) {
       log.debug("Storage refresh enabled, bypassing local snapshot for {}", key.relativePath());
       return Optional.empty();
     }
 
-    Path targetPath = resolveSafePath(key);
     if (!Files.isRegularFile(targetPath)) {
       return Optional.empty();
     }
@@ -50,17 +50,19 @@ public class LocalSnapshotStore implements SnapshotStore {
 
   @Override
   public void write(SnapshotKey key, String content) {
+    Path targetPath = resolveSafePath(key);
     if (content == null || content.isBlank()) {
       throw new StorageException("Refusing to write blank snapshot for " + key.relativePath());
     }
 
-    Path targetPath = resolveSafePath(key);
     Path parent = targetPath.getParent();
+    if (parent == null) {
+      throw new StorageException("Snapshot path has no parent directory: " + targetPath);
+    }
+
     Path tempFile = null;
     try {
-      if (parent != null) {
-        Files.createDirectories(parent);
-      }
+      Files.createDirectories(parent);
       tempFile = parent.resolve(key.fileName() + "." + UUID.randomUUID() + ".tmp");
       Files.writeString(tempFile, content, StandardCharsets.UTF_8);
       moveReplacing(tempFile, targetPath);
