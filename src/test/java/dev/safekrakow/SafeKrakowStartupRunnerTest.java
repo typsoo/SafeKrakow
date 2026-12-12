@@ -1,6 +1,7 @@
 package dev.safekrakow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.msip.DistrictBoundary;
@@ -19,13 +20,20 @@ import dev.safekrakow.summary.formatter.MarkdownSummaryFormatter;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.DefaultApplicationArguments;
 import tools.jackson.databind.json.JsonMapper;
 
+@ExtendWith(MockitoExtension.class)
 class SafeKrakowStartupRunnerTest {
 
   @TempDir Path tempDir;
+
+  @Mock private DataImportFacade importFacade;
+  @Mock private DataLocatorFacade locatorFacade;
 
   @Test
   void shouldRunPipelineAndSaveFormattedMarkdownSummary() {
@@ -40,20 +48,8 @@ class SafeKrakowStartupRunnerTest {
             List.of(d1),
             new DatasetLocationReport(List.of(), List.of()));
 
-    DataImportFacade importFacade =
-        new DataImportFacade(null, null, null, null, null, null) {
-          @Override
-          public ImportedDataset importAll() {
-            return imported;
-          }
-        };
-    DataLocatorFacade locatorFacade =
-        new DataLocatorFacade(null, null) {
-          @Override
-          public LocatedDataset locateAll(ImportedDataset dataset) {
-            return located;
-          }
-        };
+    when(importFacade.importAll()).thenReturn(imported);
+    when(locatorFacade.locateAll(imported)).thenReturn(located);
 
     ImportSummaryService summaryService =
         new ImportSummaryService(

@@ -1,64 +1,51 @@
 package dev.safekrakow.summary;
 
 import dev.safekrakow.domain.model.facility.Facility;
-import dev.safekrakow.domain.model.facility.KidsClub;
-import dev.safekrakow.domain.model.facility.Nursery;
-import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.Park;
 import dev.safekrakow.locator.model.DatasetLocationReport;
 import dev.safekrakow.locator.model.UnlocatedItem;
 import dev.safekrakow.summary.model.UnlocatedSummary;
 import dev.safekrakow.summary.model.UnlocatedSummary.UnlocatedRecordEntry;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 @Component
 public class UnlocatedSummaryBuilder {
 
-  public UnlocatedSummary build(
-      DatasetLocationReport report, int unlocatedChildren0To2, int unlocatedChildren3To6) {
-    List<UnlocatedRecordEntry> entries = new ArrayList<>();
+  UnlocatedSummary build(DatasetLocationReport report, ChildrenAgeCounts unlocatedChildren) {
+    FacilityCounts facilities =
+        FacilityCounts.from(
+            report.unlocatedFacilities().stream().map(UnlocatedItem::item).toList());
 
-    int preschoolsCount = 0;
-    int nurseriesCount = 0;
-    int kidsClubsCount = 0;
-    int nurseryAndClubPlaces = 0;
+    double parksAreaHa =
+        report.unlocatedParks().stream().mapToDouble(item -> item.item().areaHa()).sum();
 
-    for (UnlocatedItem<Facility> item : report.unlocatedFacilities()) {
-      Facility facility = item.item();
-      switch (facility) {
-        case Preschool _ -> preschoolsCount++;
-        case Nursery nursery -> {
-          nurseriesCount++;
-          nurseryAndClubPlaces += nursery.capacity();
-        }
-        case KidsClub club -> {
-          kidsClubsCount++;
-          nurseryAndClubPlaces += club.capacity();
-        }
-      }
-      entries.add(
-          new UnlocatedRecordEntry(
-              facility.categoryLabel(), facility.name(), item.reason(), item.details()));
-    }
-
-    double parksAreaHa = 0.0;
-    for (UnlocatedItem<Park> item : report.unlocatedParks()) {
-      parksAreaHa += item.item().areaHa();
-      entries.add(
-          new UnlocatedRecordEntry("Park", item.item().name(), item.reason(), item.details()));
-    }
+    List<UnlocatedRecordEntry> entries =
+        Stream.concat(
+                report.unlocatedFacilities().stream().map(UnlocatedSummaryBuilder::toFacilityEntry),
+                report.unlocatedParks().stream().map(UnlocatedSummaryBuilder::toParkEntry))
+            .toList();
 
     return new UnlocatedSummary(
-        preschoolsCount,
-        nurseriesCount,
-        kidsClubsCount,
-        nurseryAndClubPlaces,
+        facilities.preschoolsCount(),
+        facilities.nurseriesCount(),
+        facilities.kidsClubsCount(),
+        facilities.nurseryAndClubPlaces(),
         report.unlocatedParks().size(),
         parksAreaHa,
-        unlocatedChildren0To2,
-        unlocatedChildren3To6,
+        unlocatedChildren.age0To2(),
+        unlocatedChildren.age3To6(),
         entries);
+  }
+
+  private static UnlocatedRecordEntry toFacilityEntry(UnlocatedItem<Facility> item) {
+    Facility facility = item.item();
+    return new UnlocatedRecordEntry(
+        facility.categoryLabel(), facility.name(), item.reason(), item.details());
+  }
+
+  private static UnlocatedRecordEntry toParkEntry(UnlocatedItem<Park> item) {
+    return new UnlocatedRecordEntry("Park", item.item().name(), item.reason(), item.details());
   }
 }

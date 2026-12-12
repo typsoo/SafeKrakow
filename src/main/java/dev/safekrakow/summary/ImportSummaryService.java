@@ -2,9 +2,6 @@ package dev.safekrakow.summary;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.facility.Facility;
-import dev.safekrakow.domain.model.facility.KidsClub;
-import dev.safekrakow.domain.model.facility.Nursery;
-import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.domain.model.msip.DistrictBoundary;
 import dev.safekrakow.locator.model.LocatedDataset;
@@ -37,12 +34,12 @@ public class ImportSummaryService {
     accumulateParks(located.parks(), byDistrict);
 
     int snapshotYear = resolveLatestResidentYear(located.residents());
-    int[] unlocatedChildren = accumulateResidents(located.residents(), snapshotYear, byDistrict);
+    ChildrenAgeCounts unlocatedChildren =
+        accumulateResidents(located.residents(), snapshotYear, byDistrict);
 
     List<DistrictSummary> districts =
         byDistrict.values().stream().map(DistrictAccumulator::toSummary).toList();
-    UnlocatedSummary unlocated =
-        unlocatedSummaryBuilder.build(located.report(), unlocatedChildren[0], unlocatedChildren[1]);
+    UnlocatedSummary unlocated = unlocatedSummaryBuilder.build(located.report(), unlocatedChildren);
 
     int uniqueLocatedParks = located.parks().size();
     List<TotalsCheck> checks =
@@ -77,97 +74,32 @@ public class ImportSummaryService {
       allocatedAreas.forEach((districtId, areaShare) -> {
         DistrictAccumulator acc = byDistrict.get(districtId);
         if (acc != null) {
-          acc.parksCount++;
-          acc.parksAreaHa += areaShare;
+          acc.addParkShare(areaShare);
         }
       });
     }
   }
 
-  private int[] accumulateResidents(
+  private ChildrenAgeCounts accumulateResidents(
       List<ResidentRecord> residents,
       int snapshotYear,
       Map<Integer, DistrictAccumulator> byDistrict) {
-    int[] unlocated = new int[2];
+    ChildrenAgeCounts unlocated = ChildrenAgeCounts.EMPTY;
     for (ResidentRecord resident : residents) {
       if (resident.snapshotYear() == snapshotYear) {
-        classifyResident(resident, snapshotYear, byDistrict, unlocated);
+        int age = snapshotYear - resident.birthYear();
+        DistrictAccumulator acc = byDistrict.get(resident.districtNumber());
+        if (acc != null) {
+          acc.addChildren(age, resident.count());
+        } else {
+          unlocated = unlocated.add(age, resident.count());
+        }
       }
     }
     return unlocated;
   }
 
-  private static void classifyResident(
-      ResidentRecord resident,
-      int snapshotYear,
-      Map<Integer, DistrictAccumulator> byDistrict,
-      int[] unlocated) {
-    int age = snapshotYear - resident.birthYear();
-    DistrictAccumulator acc = byDistrict.get(resident.districtNumber());
-    if (age >= 0 && age <= 2) {
-      addChildCount(acc, true, resident.count(), unlocated);
-    } else if (age >= 3 && age <= 6) {
-      addChildCount(acc, false, resident.count(), unlocated);
-    }
-  }
-
-  private static void addChildCount(
-      DistrictAccumulator acc, boolean underThree, int count, int[] unlocated) {
-    if (acc == null) {
-      unlocated[underThree ? 0 : 1] += count;
-    } else if (underThree) {
-      acc.childrenAge0To2 += count;
-    } else {
-      acc.childrenAge3To6 += count;
-    }
-  }
-
   private static int resolveLatestResidentYear(List<ResidentRecord> residents) {
     return residents.stream().mapToInt(ResidentRecord::snapshotYear).max().orElse(0);
-  }
-
-  private static final class DistrictAccumulator {
-    private final DistrictBoundary district;
-    private int preschoolsCount;
-    private int nurseriesCount;
-    private int kidsClubsCount;
-    private int nurseryAndClubPlaces;
-    private int parksCount;
-    private double parksAreaHa;
-    private int childrenAge0To2;
-    private int childrenAge3To6;
-
-    private DistrictAccumulator(DistrictBoundary district) {
-      this.district = district;
-    }
-
-    private void addFacility(Facility facility) {
-      switch (facility) {
-        case Preschool _ -> preschoolsCount++;
-        case Nursery nursery -> {
-          nurseriesCount++;
-          nurseryAndClubPlaces += nursery.capacity();
-        }
-        case KidsClub club -> {
-          kidsClubsCount++;
-          nurseryAndClubPlaces += club.capacity();
-        }
-      }
-    }
-
-    private DistrictSummary toSummary() {
-      return new DistrictSummary(
-          district.id(),
-          district.romanNumber(),
-          district.name(),
-          preschoolsCount,
-          nurseriesCount,
-          kidsClubsCount,
-          nurseryAndClubPlaces,
-          parksCount,
-          parksAreaHa,
-          childrenAge0To2,
-          childrenAge3To6);
-    }
   }
 }
