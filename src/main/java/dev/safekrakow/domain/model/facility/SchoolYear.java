@@ -1,4 +1,4 @@
-package dev.safekrakow.domain.model.sio;
+package dev.safekrakow.domain.model.facility;
 
 public enum SchoolYear {
   YEAR_2024_2025("2024/25"),

@@ -1,6 +1,6 @@
 package dev.safekrakow.importer.client;
 
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.SioResourceEndpoint;
 import dev.safekrakow.importer.dto.sio.SioCachedSnapshotDto;
 import dev.safekrakow.importer.dto.sio.SioFileFetchResult;

@@ -1,8 +1,8 @@
 package dev.safekrakow.importer.parser.sio;
 
-import dev.safekrakow.domain.model.sio.Preschool;
-import dev.safekrakow.domain.model.sio.PreschoolYearStats;
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.Preschool;
+import dev.safekrakow.domain.model.facility.PreschoolYearStats;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;

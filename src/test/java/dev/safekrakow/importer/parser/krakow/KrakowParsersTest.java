@@ -3,10 +3,10 @@ package dev.safekrakow.importer.parser.krakow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.NurseryType;
 import dev.safekrakow.domain.model.krakow.Gender;
-import dev.safekrakow.domain.model.krakow.KidsClub;
-import dev.safekrakow.domain.model.krakow.Nursery;
-import dev.safekrakow.domain.model.krakow.NurseryType;
 import dev.safekrakow.domain.model.krakow.Park;
 import dev.safekrakow.domain.model.krakow.ParkCategory;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;

@@ -1,9 +1,10 @@
 package dev.safekrakow.summary;
 
-import dev.safekrakow.domain.model.krakow.KidsClub;
-import dev.safekrakow.domain.model.krakow.Nursery;
+import dev.safekrakow.domain.model.facility.Facility;
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.Park;
-import dev.safekrakow.domain.model.sio.Preschool;
 import dev.safekrakow.locator.model.DatasetLocationReport;
 import dev.safekrakow.locator.model.UnlocatedItem;
 import dev.safekrakow.summary.model.UnlocatedSummary;
@@ -19,19 +20,27 @@ public class UnlocatedSummaryBuilder {
       DatasetLocationReport report, int unlocatedChildren0To2, int unlocatedChildren3To6) {
     List<UnlocatedRecordEntry> entries = new ArrayList<>();
 
-    int nurseryPlaces = 0;
-    for (UnlocatedItem<Nursery> item : report.unlocatedNurseries()) {
-      nurseryPlaces += item.item().capacity();
-      entries.add(
-          new UnlocatedRecordEntry("Żłobek", item.item().name(), item.reason(), item.details()));
-    }
+    int preschoolsCount = 0;
+    int nurseriesCount = 0;
+    int kidsClubsCount = 0;
+    int nurseryAndClubPlaces = 0;
 
-    int clubPlaces = 0;
-    for (UnlocatedItem<KidsClub> item : report.unlocatedKidsClubs()) {
-      clubPlaces += item.item().capacity();
+    for (UnlocatedItem<Facility> item : report.unlocatedFacilities()) {
+      Facility facility = item.item();
+      switch (facility) {
+        case Preschool _ -> preschoolsCount++;
+        case Nursery nursery -> {
+          nurseriesCount++;
+          nurseryAndClubPlaces += nursery.capacity();
+        }
+        case KidsClub club -> {
+          kidsClubsCount++;
+          nurseryAndClubPlaces += club.capacity();
+        }
+      }
       entries.add(
           new UnlocatedRecordEntry(
-              "Klub dziecięcy", item.item().name(), item.reason(), item.details()));
+              facility.categoryLabel(), facility.name(), item.reason(), item.details()));
     }
 
     double parksAreaHa = 0.0;
@@ -41,17 +50,11 @@ public class UnlocatedSummaryBuilder {
           new UnlocatedRecordEntry("Park", item.item().name(), item.reason(), item.details()));
     }
 
-    for (UnlocatedItem<Preschool> item : report.unlocatedPreschools()) {
-      entries.add(
-          new UnlocatedRecordEntry(
-              "Przedszkole", item.item().name(), item.reason(), item.details()));
-    }
-
     return new UnlocatedSummary(
-        report.unlocatedPreschools().size(),
-        report.unlocatedNurseries().size(),
-        report.unlocatedKidsClubs().size(),
-        nurseryPlaces + clubPlaces,
+        preschoolsCount,
+        nurseriesCount,
+        kidsClubsCount,
+        nurseryAndClubPlaces,
         report.unlocatedParks().size(),
         parksAreaHa,
         unlocatedChildren0To2,

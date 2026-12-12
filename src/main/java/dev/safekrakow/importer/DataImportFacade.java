@@ -1,12 +1,12 @@
 package dev.safekrakow.importer;
 
 import dev.safekrakow.domain.model.ImportedDataset;
-import dev.safekrakow.domain.model.krakow.KidsClub;
-import dev.safekrakow.domain.model.krakow.Nursery;
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.Park;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.domain.model.msip.DistrictBoundary;
-import dev.safekrakow.domain.model.sio.Preschool;
 import dev.safekrakow.importer.loader.DataLoader;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

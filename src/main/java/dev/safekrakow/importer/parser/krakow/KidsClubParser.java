@@ -1,7 +1,7 @@
 package dev.safekrakow.importer.parser.krakow;
 
 import dev.safekrakow.domain.model.common.Address;
-import dev.safekrakow.domain.model.krakow.KidsClub;
+import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.dto.krakow.KidsClubDto;
 import dev.safekrakow.importer.exception.DataParsingException;

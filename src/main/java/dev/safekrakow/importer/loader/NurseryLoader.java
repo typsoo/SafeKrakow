@@ -1,7 +1,7 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.krakow.Nursery;
-import dev.safekrakow.domain.model.krakow.NurseryType;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.NurseryType;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;
 import dev.safekrakow.importer.client.KrakowOpenDataPayload;
 import dev.safekrakow.importer.completeness.CompletenessValidator;

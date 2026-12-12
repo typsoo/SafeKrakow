@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
-import dev.safekrakow.domain.model.sio.Preschool;
-import dev.safekrakow.domain.model.sio.PreschoolYearStats;
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.Preschool;
+import dev.safekrakow.domain.model.facility.PreschoolYearStats;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.client.ImportHttpClient;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.SioResourceEndpoint;
 import dev.safekrakow.importer.dto.sio.SioFileFetchResult;

@@ -1,8 +1,8 @@
 package dev.safekrakow.importer.parser.krakow;
 
 import dev.safekrakow.domain.model.common.Address;
-import dev.safekrakow.domain.model.krakow.Nursery;
-import dev.safekrakow.domain.model.krakow.NurseryType;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.NurseryType;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.dto.krakow.NurseryDto;
 import dev.safekrakow.importer.exception.DataParsingException;

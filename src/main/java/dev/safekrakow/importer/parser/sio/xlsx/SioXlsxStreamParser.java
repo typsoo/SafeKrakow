@@ -1,9 +1,9 @@
 package dev.safekrakow.importer.parser.sio.xlsx;
 
 import dev.safekrakow.domain.model.common.Address;
-import dev.safekrakow.domain.model.sio.Preschool;
-import dev.safekrakow.domain.model.sio.PreschoolYearStats;
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.Preschool;
+import dev.safekrakow.domain.model.facility.PreschoolYearStats;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.exception.DataParsingException;
 import dev.safekrakow.importer.exception.IncompleteDataException;

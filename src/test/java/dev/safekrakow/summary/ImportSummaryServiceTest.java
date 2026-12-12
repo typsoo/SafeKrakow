@@ -5,21 +5,19 @@ import static org.assertj.core.api.Assertions.within;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.NurseryType;
+import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.Gender;
-import dev.safekrakow.domain.model.krakow.KidsClub;
-import dev.safekrakow.domain.model.krakow.Nursery;
-import dev.safekrakow.domain.model.krakow.NurseryType;
 import dev.safekrakow.domain.model.krakow.Park;
 import dev.safekrakow.domain.model.krakow.ParkCategory;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.domain.model.msip.DistrictBoundary;
-import dev.safekrakow.domain.model.sio.Preschool;
 import dev.safekrakow.locator.model.DatasetLocationReport;
 import dev.safekrakow.locator.model.LocatedDataset;
-import dev.safekrakow.locator.model.LocatedKidsClub;
-import dev.safekrakow.locator.model.LocatedNursery;
+import dev.safekrakow.locator.model.LocatedFacility;
 import dev.safekrakow.locator.model.LocatedPark;
-import dev.safekrakow.locator.model.LocatedPreschool;
 import dev.safekrakow.locator.model.LocationFailureReason;
 import dev.safekrakow.locator.model.UnlocatedItem;
 import dev.safekrakow.summary.allocation.EqualParkAreaAllocationStrategy;
@@ -98,14 +96,39 @@ class ImportSummaryServiceTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             List.of(d1),
-            List.of(),
-            new DatasetLocationReport(List.of(), List.of(), List.of(), List.of()));
+            new DatasetLocationReport(List.of(), List.of()));
 
     ImportSummary summary = service.summarize(imported, located);
 
     assertThat(summary.isReconciled()).isFalse();
+  }
+
+  @Test
+  void shouldIncludeUnlocatedKidsClubInUnlocatedSummary() {
+    DistrictBoundary d1 = new DistrictBoundary(1, "I", "Stare Miasto", List.of());
+    Address addr = new Address("ul. Testowa", "Testowa", "1", null, "31-000");
+    KidsClub unlocatedClub = new KidsClub("Klub Zgubiony", addr, 15);
+
+    ImportedDataset imported =
+        new ImportedDataset(
+            List.of(unlocatedClub), List.of(), List.of(), List.of(), List.of(d1), List.of());
+    DatasetLocationReport report =
+        new DatasetLocationReport(
+            List.of(
+                new UnlocatedItem<>(
+                    unlocatedClub, null, LocationFailureReason.GEOCODING_ERROR, "Timeout")),
+            List.of());
+    LocatedDataset located =
+        new LocatedDataset(List.of(), List.of(), List.of(), List.of(d1), report);
+
+    ImportSummary summary = service.summarize(imported, located);
+
+    assertThat(summary.isReconciled()).isTrue();
+    assertThat(summary.unlocated().kidsClubsCount()).isEqualTo(1);
+    assertThat(summary.unlocated().nurseryAndClubPlaces()).isEqualTo(15);
+    assertThat(summary.unlocated().entries()).hasSize(1);
+    assertThat(summary.unlocated().entries().getFirst().category()).isEqualTo("Klub dziecięcy");
   }
 
   private ImportSummary buildSampleSummary() {
@@ -147,29 +170,26 @@ class ImportSummaryServiceTest {
 
     DatasetLocationReport locationReport =
         new DatasetLocationReport(
-            List.of(),
             List.of(
+                new UnlocatedItem<>(
+                    pUnlocated, null, LocationFailureReason.INCOMPLETE_ADDRESS, "Missing street"),
                 new UnlocatedItem<>(
                     nUnlocated, null, LocationFailureReason.GEOCODING_NOT_FOUND, "No match")),
             List.of(
                 new UnlocatedItem<>(
-                    parkUnlocated, null, LocationFailureReason.DISTRICT_NOT_FOUND, "Unknown")),
-            List.of(
-                new UnlocatedItem<>(
-                    pUnlocated, null, LocationFailureReason.INCOMPLETE_ADDRESS, "Missing street")));
+                    parkUnlocated, null, LocationFailureReason.DISTRICT_NOT_FOUND, "Unknown")));
 
     LocatedDataset located =
         new LocatedDataset(
-            List.of(new LocatedKidsClub("Klub 1", d1, 20)),
-            List.of(new LocatedNursery("Żłobek 1", d1, 50, NurseryType.MUNICIPAL)),
+            List.of(
+                new LocatedFacility<>(c1, d1),
+                new LocatedFacility<>(n1, d1),
+                new LocatedFacility<>(p1, d1)),
             List.of(
                 new LocatedPark("Planty", "Park", List.of(d1), 21.0, ParkCategory.CITY),
                 new LocatedPark("Bulwary", "Park", List.of(d1, d2), 10.0, ParkCategory.CITY)),
             residents,
             List.of(d2, d1),
-            List.of(
-                new LocatedPreschool(
-                    "100", "Przedszkole 1", d1, "Przedszkole", "", "publiczna", Map.of())),
             locationReport);
 
     return service.summarize(imported, located);

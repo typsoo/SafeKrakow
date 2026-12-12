@@ -1,4 +1,4 @@
-package dev.safekrakow.domain.model.krakow;
+package dev.safekrakow.domain.model.facility;
 
 public enum NurseryType {
   MUNICIPAL,

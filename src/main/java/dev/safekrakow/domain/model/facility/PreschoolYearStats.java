@@ -1,4 +1,4 @@
-package dev.safekrakow.domain.model.sio;
+package dev.safekrakow.domain.model.facility;
 
 import java.util.Map;
 

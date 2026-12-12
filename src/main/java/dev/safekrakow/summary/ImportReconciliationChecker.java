@@ -1,8 +1,8 @@
 package dev.safekrakow.summary;
 
 import dev.safekrakow.domain.model.ImportedDataset;
-import dev.safekrakow.domain.model.krakow.KidsClub;
-import dev.safekrakow.domain.model.krakow.Nursery;
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
 import dev.safekrakow.domain.model.krakow.Park;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.summary.model.DistrictSummary;

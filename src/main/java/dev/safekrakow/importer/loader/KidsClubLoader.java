@@ -1,6 +1,6 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.krakow.KidsClub;
+import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.importer.client.KrakowOpenDataClient;
 import dev.safekrakow.importer.client.KrakowOpenDataPayload;
 import dev.safekrakow.importer.completeness.CompletenessValidator;

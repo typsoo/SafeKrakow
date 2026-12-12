@@ -1,13 +1,15 @@
 package dev.safekrakow.summary;
 
 import dev.safekrakow.domain.model.ImportedDataset;
+import dev.safekrakow.domain.model.facility.Facility;
+import dev.safekrakow.domain.model.facility.KidsClub;
+import dev.safekrakow.domain.model.facility.Nursery;
+import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.krakow.ResidentRecord;
 import dev.safekrakow.domain.model.msip.DistrictBoundary;
 import dev.safekrakow.locator.model.LocatedDataset;
-import dev.safekrakow.locator.model.LocatedKidsClub;
-import dev.safekrakow.locator.model.LocatedNursery;
+import dev.safekrakow.locator.model.LocatedFacility;
 import dev.safekrakow.locator.model.LocatedPark;
-import dev.safekrakow.locator.model.LocatedPreschool;
 import dev.safekrakow.summary.allocation.ParkAreaAllocationStrategy;
 import dev.safekrakow.summary.model.DistrictSummary;
 import dev.safekrakow.summary.model.ImportSummary;
@@ -31,7 +33,8 @@ public class ImportSummaryService {
   public ImportSummary summarize(ImportedDataset imported, LocatedDataset located) {
     Map<Integer, DistrictAccumulator> byDistrict = initAccumulators(located.districtBoundaries());
 
-    accumulateFacilities(located, byDistrict);
+    accumulateFacilities(located.facilities(), byDistrict);
+    accumulateParks(located.parks(), byDistrict);
 
     int snapshotYear = resolveLatestResidentYear(located.residents());
     int[] unlocatedChildren = accumulateResidents(located.residents(), snapshotYear, byDistrict);
@@ -57,42 +60,12 @@ public class ImportSummaryService {
     return byDistrict;
   }
 
-  private void accumulateFacilities(
-      LocatedDataset located, Map<Integer, DistrictAccumulator> byDistrict) {
-    accumulatePreschools(located.preschools(), byDistrict);
-    accumulateNurseries(located.nurseries(), byDistrict);
-    accumulateKidsClubs(located.kidsClubs(), byDistrict);
-    accumulateParks(located.parks(), byDistrict);
-  }
-
-  private static void accumulatePreschools(
-      List<LocatedPreschool> preschools, Map<Integer, DistrictAccumulator> byDistrict) {
-    for (LocatedPreschool preschool : preschools) {
-      DistrictAccumulator acc = byDistrict.get(preschool.district().id());
+  private static void accumulateFacilities(
+      List<LocatedFacility<Facility>> facilities, Map<Integer, DistrictAccumulator> byDistrict) {
+    for (LocatedFacility<Facility> located : facilities) {
+      DistrictAccumulator acc = byDistrict.get(located.district().id());
       if (acc != null) {
-        acc.preschoolsCount++;
-      }
-    }
-  }
-
-  private static void accumulateNurseries(
-      List<LocatedNursery> nurseries, Map<Integer, DistrictAccumulator> byDistrict) {
-    for (LocatedNursery nursery : nurseries) {
-      DistrictAccumulator acc = byDistrict.get(nursery.district().id());
-      if (acc != null) {
-        acc.nurseriesCount++;
-        acc.nurseryAndClubPlaces += nursery.capacity();
-      }
-    }
-  }
-
-  private static void accumulateKidsClubs(
-      List<LocatedKidsClub> clubs, Map<Integer, DistrictAccumulator> byDistrict) {
-    for (LocatedKidsClub club : clubs) {
-      DistrictAccumulator acc = byDistrict.get(club.district().id());
-      if (acc != null) {
-        acc.kidsClubsCount++;
-        acc.nurseryAndClubPlaces += club.capacity();
+        acc.addFacility(located.facility());
       }
     }
   }
@@ -166,6 +139,20 @@ public class ImportSummaryService {
 
     private DistrictAccumulator(DistrictBoundary district) {
       this.district = district;
+    }
+
+    private void addFacility(Facility facility) {
+      switch (facility) {
+        case Preschool _ -> preschoolsCount++;
+        case Nursery nursery -> {
+          nurseriesCount++;
+          nurseryAndClubPlaces += nursery.capacity();
+        }
+        case KidsClub club -> {
+          kidsClubsCount++;
+          nurseryAndClubPlaces += club.capacity();
+        }
+      }
     }
 
     private DistrictSummary toSummary() {

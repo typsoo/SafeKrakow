@@ -37,10 +37,8 @@ class SafeKrakowStartupRunnerTest {
             List.of(),
             List.of(),
             List.of(),
-            List.of(),
             List.of(d1),
-            List.of(),
-            new DatasetLocationReport(List.of(), List.of(), List.of(), List.of()));
+            new DatasetLocationReport(List.of(), List.of()));
 
     DataImportFacade importFacade =
         new DataImportFacade(null, null, null, null, null, null) {
@@ -50,7 +48,7 @@ class SafeKrakowStartupRunnerTest {
           }
         };
     DataLocatorFacade locatorFacade =
-        new DataLocatorFacade(null, null, null, null) {
+        new DataLocatorFacade(null, null) {
           @Override
           public LocatedDataset locateAll(ImportedDataset dataset) {
             return located;

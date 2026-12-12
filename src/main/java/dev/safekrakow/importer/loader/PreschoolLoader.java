@@ -1,7 +1,7 @@
 package dev.safekrakow.importer.loader;
 
-import dev.safekrakow.domain.model.sio.Preschool;
-import dev.safekrakow.domain.model.sio.SchoolYear;
+import dev.safekrakow.domain.model.facility.Preschool;
+import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.importer.client.SioClient;
 import dev.safekrakow.importer.completeness.CompletenessValidator;
 import dev.safekrakow.importer.completeness.SioCompletenessCheck;

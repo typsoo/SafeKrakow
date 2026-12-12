@@ -1,4 +1,4 @@
-package dev.safekrakow.domain.model.sio;
+package dev.safekrakow.domain.model.facility;
 
 import dev.safekrakow.domain.model.common.Address;
 import java.util.Map;
@@ -10,9 +10,15 @@ public record Preschool(
     String institutionType,
     String specificity,
     String publicity,
-    Map<SchoolYear, PreschoolYearStats> yearlyStats) {
+    Map<SchoolYear, PreschoolYearStats> yearlyStats)
+    implements Facility {
 
   public Preschool {
     yearlyStats = yearlyStats == null ? Map.of() : Map.copyOf(yearlyStats);
+  }
+
+  @Override
+  public String categoryLabel() {
+    return "Przedszkole";
   }
 }
