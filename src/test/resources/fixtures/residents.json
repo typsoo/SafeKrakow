@@ -1,0 +1,18 @@
+{
+  "value": [
+    {
+      "Nr_Dzielnicy": 1.0,
+      "Dzielnica": "Stare Miasto",
+      "Płeć": "K",
+      "Rok_Urodzenia": 2023,
+      "Liczba_osób": 120
+    },
+    {
+      "Nr_Dzielnicy": 1.0,
+      "Dzielnica": "Stare Miasto",
+      "Płeć": "M",
+      "Rok_Urodzenia": 2020,
+      "Liczba_osób": 140
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "value": [
+    {
+      "Nazwa": "Klub Malucha Słoneczko",
+      "Ulica": "ul. Żaglowa",
+      "Numer budynku": "13B",
+      "Numer lokalu ": "2",
+      "Kod pocztowy ": "31-979",
+      "Liczba miejsc ": 20.0
+    },
+    {
+      "Nazwa": "Klub Dziecięcy Gwiazdka",
+      "Ulica": "os. Słoneczne",
+      "Numer budynku": "1",
+      "Numer lokalu": "",
+      "Kod pocztowy": "31-956",
+      "Liczba miejsc": 15.0
+    }
+  ]
+}

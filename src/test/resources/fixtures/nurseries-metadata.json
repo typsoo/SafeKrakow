@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "object_name": "Zlobki_samorzadowe",
+      "number_of_rows": 1
+    },
+    {
+      "object_name": "Zlobki_prywatne",
+      "number_of_rows": 1
+    },
+    {
+      "object_name": "Zlobki_zlecenie_GMK",
+      "number_of_rows": 1
+    }
+  ]
+}

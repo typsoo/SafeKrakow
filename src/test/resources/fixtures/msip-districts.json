@@ -1,0 +1,39 @@
+{
+  "exceededTransferLimit": false,
+  "features": [
+    {
+      "attributes": {
+        "id_dzielni": 2,
+        "nr_dzielni": "II",
+        "nazwa": "Grzegórzki"
+      },
+      "geometry": {
+        "rings": [
+          [
+            [570000.0, 240000.0],
+            [571000.0, 240000.0],
+            [571000.0, 241000.0],
+            [570000.0, 240000.0]
+          ]
+        ]
+      }
+    },
+    {
+      "attributes": {
+        "id_dzielni": 1,
+        "nr_dzielni": "I",
+        "nazwa": "Stare Miasto"
+      },
+      "geometry": {
+        "rings": [
+          [
+            [560000.0, 240000.0],
+            [561000.0, 240000.0],
+            [561000.0, 241000.0],
+            [560000.0, 240000.0]
+          ]
+        ]
+      }
+    }
+  ]
+}
