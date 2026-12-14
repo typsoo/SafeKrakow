@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.model.facility.Nursery;
 import dev.safekrakow.domain.model.facility.NurseryType;
@@ -25,7 +26,7 @@ class UnlocatedSummaryBuilderTest {
 
   @Test
   void shouldSummarizeAllUnlocatedFacilityTypesParksAndChildren() {
-    Address addr = new Address("ul. Testowa", "Testowa", "1", null, "31-000");
+    Address addr = new Address("ul. Testowa", StreetPrefix.ULICA, "Testowa", "1", null, "31-000");
     Preschool preschool =
         new Preschool(
             "101", "Przedszkole Zgubione", addr, "Przedszkole", "", "publiczna", Map.of());

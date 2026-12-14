@@ -111,31 +111,12 @@ public class CachingAddressGeocoder implements AddressGeocoder {
     if (address == null) {
       return null;
     }
-    String street = firstNonBlank(address.normalizedStreet(), address.rawStreet());
-    String houseNumber = firstNonBlank(address.houseNumber(), null);
-    if (street == null || houseNumber == null) {
+    String street = address.toGeocodingStreet();
+    String houseNumber = address.houseNumber();
+    if (street == null || street.isBlank() || houseNumber == null || houseNumber.isBlank()) {
       return null;
     }
 
-    String prefix = isOsiedle(address.rawStreet()) ? "osiedle " : "";
-    return (prefix + street + "|" + houseNumber).toLowerCase(Locale.ROOT);
-  }
-
-  private static String firstNonBlank(String primary, String fallback) {
-    if (primary != null && !primary.isBlank()) {
-      return primary.trim();
-    }
-    if (fallback != null && !fallback.isBlank()) {
-      return fallback.trim();
-    }
-    return null;
-  }
-
-  private static boolean isOsiedle(String rawStreet) {
-    if (rawStreet == null) {
-      return false;
-    }
-    String lower = rawStreet.trim().toLowerCase(Locale.ROOT);
-    return lower.startsWith("os.") || lower.startsWith("os ") || lower.startsWith("osiedle ");
+    return (street + "|" + houseNumber.trim()).toLowerCase(Locale.ROOT);
   }
 }

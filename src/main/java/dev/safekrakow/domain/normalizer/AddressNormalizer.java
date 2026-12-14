@@ -1,37 +1,39 @@
 package dev.safekrakow.domain.normalizer;
 
 import dev.safekrakow.domain.model.common.Address;
-import java.util.List;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AddressNormalizer {
 
-  private static final List<String> STREET_PREFIXES =
-      List.of(
-          "ul. ",
-          "ul ",
-          "ulica ",
-          "al. ",
-          "al ",
-          "aleja ",
-          "os. ",
-          "os ",
-          "osiedle ",
-          "pl. ",
-          "pl ",
-          "plac ");
-
   public Address normalize(
       String rawStreet, String houseNumber, String apartmentNumber, String postcode) {
-
     return new Address(
         clean(rawStreet),
+        extractPrefix(rawStreet),
         normalizeStreet(rawStreet),
         normalizeHouseNumber(houseNumber),
         clean(apartmentNumber),
         clean(postcode));
+  }
+
+  public StreetPrefix extractPrefix(String rawStreet) {
+    String cleaned = clean(rawStreet);
+    if (cleaned == null) {
+      return StreetPrefix.NONE;
+    }
+
+    String lower = cleaned.toLowerCase(Locale.ROOT);
+    for (StreetPrefix candidate : StreetPrefix.values()) {
+      for (String rawPrefix : candidate.rawPrefixes()) {
+        if (lower.startsWith(rawPrefix)) {
+          return candidate;
+        }
+      }
+    }
+    return StreetPrefix.NONE;
   }
 
   public String normalizeStreet(String street) {
@@ -44,10 +46,15 @@ public class AddressNormalizer {
     do {
       removed = false;
       String lower = result.toLowerCase(Locale.ROOT);
-      for (String prefix : STREET_PREFIXES) {
-        if (lower.startsWith(prefix)) {
-          result = result.substring(prefix.length()).trim();
-          removed = true;
+      for (StreetPrefix candidate : StreetPrefix.values()) {
+        for (String rawPrefix : candidate.rawPrefixes()) {
+          if (lower.startsWith(rawPrefix)) {
+            result = result.substring(rawPrefix.length()).trim();
+            removed = true;
+            break;
+          }
+        }
+        if (removed) {
           break;
         }
       }

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.msip.Point2D;
 import dev.safekrakow.locator.geocoding.CachedGeocodingEntry.Status;
 import dev.safekrakow.storage.SnapshotKey;
@@ -41,7 +42,8 @@ class CachingAddressGeocoderTest {
   void shouldCacheFoundResultInMemoryAndPersistOnFlush() {
     when(snapshotStore.readJson(eq(CACHE_KEY), any(TypeReference.class)))
         .thenReturn(Optional.empty());
-    Address address = new Address("ul. Żaglowa", "Żaglowa", "13B", null, "31-979");
+    Address address =
+        new Address("ul. Żaglowa", StreetPrefix.ULICA, "Żaglowa", "13B", null, "31-979");
     GeocodingResult found = new GeocodingResult.Found(new Point2D(575653.67, 244497.43), 1.0);
     when(delegate.geocode(address)).thenReturn(found);
 
@@ -69,8 +71,10 @@ class CachingAddressGeocoderTest {
   void shouldAutoFlushWhenPendingWritesReachBatchInterval() {
     when(snapshotStore.readJson(eq(CACHE_KEY), any(TypeReference.class)))
         .thenReturn(Optional.empty());
-    Address firstAddress = new Address("ul. Floriańska", "Floriańska", "1", null, "31-019");
-    Address secondAddress = new Address("ul. Grodzka", "Grodzka", "2", null, "31-006");
+    Address firstAddress =
+        new Address("ul. Floriańska", StreetPrefix.ULICA, "Floriańska", "1", null, "31-019");
+    Address secondAddress =
+        new Address("ul. Grodzka", StreetPrefix.ULICA, "Grodzka", "2", null, "31-006");
     when(delegate.geocode(firstAddress))
         .thenReturn(new GeocodingResult.Found(new Point2D(10.0, 20.0), 1.0));
     when(delegate.geocode(secondAddress))
@@ -96,7 +100,8 @@ class CachingAddressGeocoderTest {
         .thenReturn(Optional.of(preloaded));
 
     CachingAddressGeocoder geocoder = new CachingAddressGeocoder(delegate, snapshotStore);
-    Address address = new Address("ul. Żaglowa", "Żaglowa", "13B", null, "31-979");
+    Address address =
+        new Address("ul. Żaglowa", StreetPrefix.ULICA, "Żaglowa", "13B", null, "31-979");
 
     GeocodingResult result = geocoder.geocode(address);
 
@@ -110,9 +115,12 @@ class CachingAddressGeocoderTest {
     when(snapshotStore.readJson(eq(CACHE_KEY), any(TypeReference.class)))
         .thenReturn(Optional.empty());
 
-    Address notFoundAddr = new Address("ul. Nieznana", "Nieznana", "1", null, null);
-    Address parseErrorAddr = new Address("ul. Krzywa", "Krzywa", "2", null, null);
-    Address transientErrorAddr = new Address("ul. Awaria", "Awaria", "5", null, null);
+    Address notFoundAddr =
+        new Address("ul. Nieznana", StreetPrefix.ULICA, "Nieznana", "1", null, null);
+    Address parseErrorAddr =
+        new Address("ul. Krzywa", StreetPrefix.ULICA, "Krzywa", "2", null, null);
+    Address transientErrorAddr =
+        new Address("ul. Awaria", StreetPrefix.ULICA, "Awaria", "5", null, null);
 
     when(delegate.geocode(notFoundAddr)).thenReturn(new GeocodingResult.NotFound("No match"));
     when(delegate.geocode(parseErrorAddr))
@@ -140,7 +148,8 @@ class CachingAddressGeocoderTest {
   void shouldRecoverFromCorruptCacheAndIgnoreLegacyEntriesWithoutStatus() {
     when(snapshotStore.readJson(eq(CACHE_KEY), any(TypeReference.class)))
         .thenThrow(new StorageException("Corrupt cache", new IllegalStateException()));
-    Address osiedle = new Address("os. Słoneczne", "Słoneczne", "1", null, null);
+    Address osiedle =
+        new Address("os. Słoneczne", StreetPrefix.OSIEDLE, "Słoneczne", "1", null, null);
     GeocodingResult found = new GeocodingResult.Found(new Point2D(10.0, 20.0), 0.95);
     when(delegate.geocode(osiedle)).thenReturn(found);
 
@@ -160,13 +169,24 @@ class CachingAddressGeocoderTest {
   }
 
   @Test
-  void shouldBuildDistinctKeysForOsiedleAndConvertCachedEntries() {
-    Address osiedle = new Address("os. Słoneczne", "Słoneczne", "1", null, null);
-    Address street = new Address("ul. Słoneczne", "Słoneczne", "1", null, null);
+  void shouldBuildCanonicalKeysForStreetPrefixesAndConvertCachedEntries() {
+    Address osiedle =
+        new Address("os. Słoneczne", StreetPrefix.OSIEDLE, "Słoneczne", "1", null, null);
+    Address street = new Address("ul. Słoneczne", StreetPrefix.ULICA, "Słoneczne", "1", null, null);
+    Address bareStreet = new Address("Słoneczne", StreetPrefix.NONE, "Słoneczne", "1", null, null);
+    Address aleja = new Address("al. Pokoju", StreetPrefix.ALEJA, "Pokoju", "10", null, null);
+    Address plac =
+        new Address(
+            "pl. Wszystkich Świętych", StreetPrefix.PLAC, "Wszystkich Świętych", "1", null, null);
 
     assertThat(CachingAddressGeocoder.buildCacheKey(osiedle))
         .isEqualTo("osiedle słoneczne|1")
         .isNotEqualTo(CachingAddressGeocoder.buildCacheKey(street));
+    assertThat(CachingAddressGeocoder.buildCacheKey(street))
+        .isEqualTo("słoneczne|1")
+        .isEqualTo(CachingAddressGeocoder.buildCacheKey(bareStreet));
+    assertThat(CachingAddressGeocoder.buildCacheKey(aleja)).isEqualTo("aleja pokoju|10");
+    assertThat(CachingAddressGeocoder.buildCacheKey(plac)).isEqualTo("plac wszystkich świętych|1");
     assertThat(CachingAddressGeocoder.buildCacheKey(null)).isNull();
 
     assertThat(new CachedGeocodingEntry(Status.FOUND, null, null, null, null).toResult())

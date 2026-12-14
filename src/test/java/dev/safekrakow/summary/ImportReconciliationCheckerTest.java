@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.model.facility.Nursery;
 import dev.safekrakow.domain.model.facility.NurseryType;
@@ -26,7 +27,7 @@ class ImportReconciliationCheckerTest {
 
   @Test
   void shouldPassAllReconciliationChecksWhenLocatedAndUnlocatedMatchImported() {
-    Address addr = new Address("ul. Testowa", "Testowa", "1", null, "31-000");
+    Address addr = new Address("ul. Testowa", StreetPrefix.ULICA, "Testowa", "1", null, "31-000");
     DistrictBoundary d1 = new DistrictBoundary(1, "I", "Stare Miasto", List.of());
 
     ImportedDataset imported =
@@ -58,7 +59,7 @@ class ImportReconciliationCheckerTest {
 
   @Test
   void shouldFlagMismatchWhenImportedRecordIsMissingFromLocatedAndUnlocated() {
-    Address addr = new Address("ul. Testowa", "Testowa", "1", null, "31-000");
+    Address addr = new Address("ul. Testowa", StreetPrefix.ULICA, "Testowa", "1", null, "31-000");
     DistrictBoundary d1 = new DistrictBoundary(1, "I", "Stare Miasto", List.of());
 
     ImportedDataset imported =

@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.facility.PreschoolYearStats;
 import dev.safekrakow.domain.model.facility.SchoolYear;
@@ -176,7 +177,8 @@ class OfflineImportPipelineTest {
 
     saveFixture(store, "msip", "dzielnice", "2025-12-31", "fixtures/msip-districts.json");
 
-    Address addr = new Address("ul. Floriańska", "Floriańska", "10", null, "31-021");
+    Address addr =
+        new Address("ul. Floriańska", StreetPrefix.ULICA, "Floriańska", "10", null, "31-021");
     Preschool p2024 =
         new Preschool(
             "100",

@@ -4,7 +4,6 @@ import dev.safekrakow.domain.model.common.Address;
 import dev.safekrakow.domain.model.msip.Point2D;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -115,7 +114,7 @@ public class GugikAddressGeocoder implements AddressGeocoder {
   }
 
   private String buildQuery(Address address) {
-    String street = resolveStreet(address);
+    String street = address.toGeocodingStreet();
     String houseNumber = address.houseNumber();
     if (street == null || street.isBlank() || houseNumber == null || houseNumber.isBlank()) {
       return null;
@@ -126,25 +125,6 @@ public class GugikAddressGeocoder implements AddressGeocoder {
             ? ""
             : properties.city().trim() + ", ";
     return cityPrefix + street + " " + houseNumber.trim();
-  }
-
-  private static String resolveStreet(Address address) {
-    String normalized = address.normalizedStreet();
-    String raw = address.rawStreet();
-    String base = (normalized != null && !normalized.isBlank()) ? normalized.trim() : null;
-    if (base == null) {
-      return (raw != null && !raw.isBlank()) ? raw.trim() : null;
-    }
-
-    if (raw != null) {
-      String lowerRaw = raw.trim().toLowerCase(Locale.ROOT);
-      if (lowerRaw.startsWith("os.")
-          || lowerRaw.startsWith("os ")
-          || lowerRaw.startsWith("osiedle ")) {
-        return "Osiedle " + base;
-      }
-    }
-    return base;
   }
 
   private static GugikUugResultDto firstResult(Map<String, GugikUugResultDto> results) {

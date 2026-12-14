@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.model.facility.Nursery;
 import dev.safekrakow.domain.model.facility.NurseryType;
@@ -47,7 +48,7 @@ class ImportSummaryServiceTest {
   void shouldAggregatePerDistrictAndDelegateUnlocatedAndReconciliation() {
     DistrictBoundary d1 = new DistrictBoundary(1, "I", "Stare Miasto", List.of());
     DistrictBoundary d2 = new DistrictBoundary(2, "II", "Grzegórzki", List.of());
-    Address addr = new Address("ul. Testowa", "Testowa", "1", null, "31-000");
+    Address addr = new Address("ul. Testowa", StreetPrefix.ULICA, "Testowa", "1", null, "31-000");
 
     Preschool preschool =
         new Preschool("100", "Przedszkole 1", addr, "Przedszkole", "", "publiczna", Map.of());

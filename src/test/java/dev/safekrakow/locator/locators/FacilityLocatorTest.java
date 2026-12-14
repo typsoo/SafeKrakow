@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.Facility;
 import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.model.facility.Nursery;
@@ -41,11 +42,16 @@ class FacilityLocatorTest {
   @Test
   void shouldLocateAllFacilityTypesAndReportSkippedOnes() {
     // given
-    Address validAddress = new Address("ul. Floriańska", "Floriańska", "10", null, "31-021");
-    Address outsideAddress = new Address("ul. Daleka", "Daleka", "1", null, "31-000");
-    Address notFoundAddress = new Address("ul. Widmo", "Widmo", "5", null, "31-000");
-    Address errorAddress = new Address("ul. Awaria", "Awaria", "2", null, "31-000");
-    Address incompleteAddress = new Address("ul. BezNumeru", "BezNumeru", null, null, "31-000");
+    Address validAddress =
+        new Address("ul. Floriańska", StreetPrefix.ULICA, "Floriańska", "10", null, "31-021");
+    Address outsideAddress =
+        new Address("ul. Daleka", StreetPrefix.ULICA, "Daleka", "1", null, "31-000");
+    Address notFoundAddress =
+        new Address("ul. Widmo", StreetPrefix.ULICA, "Widmo", "5", null, "31-000");
+    Address errorAddress =
+        new Address("ul. Awaria", StreetPrefix.ULICA, "Awaria", "2", null, "31-000");
+    Address incompleteAddress =
+        new Address("ul. BezNumeru", StreetPrefix.ULICA, "BezNumeru", null, null, "31-000");
 
     Map<Address, GeocodingResult> responses =
         Map.of(
@@ -128,7 +134,8 @@ class FacilityLocatorTest {
   @Test
   void shouldLocateSingleFacilityAndHandleEmptyOrNullInputs() {
     // given
-    Address address = new Address("ul. Floriańska", "Floriańska", "10", null, "31-021");
+    Address address =
+        new Address("ul. Floriańska", StreetPrefix.ULICA, "Floriańska", "10", null, "31-021");
     AddressGeocoder stubGeocoder =
         ignored -> new GeocodingResult.Found(new Point2D(565000, 245000), 1.0);
     FacilityLocator locator = new FacilityLocator(stubGeocoder, new DistrictPolygonLocator());

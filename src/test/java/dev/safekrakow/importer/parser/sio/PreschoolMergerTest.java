@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.facility.PreschoolYearStats;
 import dev.safekrakow.domain.model.facility.SchoolYear;
@@ -22,8 +23,8 @@ class PreschoolMergerTest {
 
   @Test
   void shouldMergePreschoolsByRspoAndKeepLatestYearMetadata() {
-    Address oldAddr = new Address("ul. Stara", "Stara", "1", null, "31-000");
-    Address newAddr = new Address("ul. Nowa", "Nowa", "2", null, "31-001");
+    Address oldAddr = new Address("ul. Stara", StreetPrefix.ULICA, "Stara", "1", null, "31-000");
+    Address newAddr = new Address("ul. Nowa", StreetPrefix.ULICA, "Nowa", "2", null, "31-001");
 
     PreschoolYearStats stats2024 = new PreschoolYearStats(100, 4, 95, Map.of(3, 30, 4, 65));
     PreschoolYearStats stats2025 = new PreschoolYearStats(110, 5, 102, Map.of(3, 35, 4, 67));

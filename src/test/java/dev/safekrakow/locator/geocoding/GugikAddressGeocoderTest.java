@@ -6,6 +6,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.msip.Point2D;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,8 @@ class GugikAddressGeocoderTest {
                 """,
                 MediaType.APPLICATION_JSON));
 
-    Address address = new Address("ul. Żaglowa", "Żaglowa", "13B", null, "31-979");
+    Address address =
+        new Address("ul. Żaglowa", StreetPrefix.ULICA, "Żaglowa", "13B", null, "31-979");
 
     GeocodingResult result = geocoder.geocode(address);
 
@@ -88,7 +90,8 @@ class GugikAddressGeocoderTest {
                 """,
                 MediaType.APPLICATION_JSON));
 
-    Address address = new Address("os. Słoneczne", "Słoneczne", "1", null, "31-956");
+    Address address =
+        new Address("os. Słoneczne", StreetPrefix.OSIEDLE, "Słoneczne", "1", null, "31-956");
 
     GeocodingResult result = geocoder.geocode(address);
 
@@ -104,7 +107,8 @@ class GugikAddressGeocoderTest {
                 "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Krak%C3%B3w,%20Nieistniejaca%20999"))
         .andRespond(withSuccess("{\"results\": null}", MediaType.APPLICATION_JSON));
 
-    Address address = new Address("ul. Nieistniejaca", "Nieistniejaca", "999", null, null);
+    Address address =
+        new Address("ul. Nieistniejaca", StreetPrefix.ULICA, "Nieistniejaca", "999", null, null);
 
     GeocodingResult result = geocoder.geocode(address);
 
@@ -137,7 +141,8 @@ class GugikAddressGeocoderTest {
                 """,
                 MediaType.APPLICATION_JSON));
 
-    Address address = new Address("ul. Armii Krajowej", "Armii Krajowej", "1", null, null);
+    Address address =
+        new Address("ul. Armii Krajowej", StreetPrefix.ULICA, "Armii Krajowej", "1", null, null);
 
     GeocodingResult result = geocoder.geocode(address);
 
@@ -149,10 +154,10 @@ class GugikAddressGeocoderTest {
     mockServer
         .expect(
             requestTo(
-                "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Krak%C3%B3w,%20Pokoju%2010"))
+                "https://services.gugik.gov.pl/uug/?request=GetAddress&address=Krak%C3%B3w,%20Aleja%20Pokoju%2010"))
         .andRespond(withServerError());
 
-    Address address = new Address("al. Pokoju", "Pokoju", "10", null, null);
+    Address address = new Address("al. Pokoju", StreetPrefix.ALEJA, "Pokoju", "10", null, null);
 
     GeocodingResult result = geocoder.geocode(address);
 

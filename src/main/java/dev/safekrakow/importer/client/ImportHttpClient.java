@@ -16,7 +16,7 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class ImportHttpClient {
 
-  private static final int DEFAULT_MAX_ATTEMPTS = 3;
+  private static final int DEFAULT_MAX_ATTEMPTS = 999;
   private static final long DEFAULT_INITIAL_BACKOFF_MS = 1_000L;
 
   private final RestClient restClient;

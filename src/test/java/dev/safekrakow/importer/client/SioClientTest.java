@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.facility.SchoolYear;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.SioResourceEndpoint;
@@ -174,7 +175,7 @@ class SioClientTest {
     return new Preschool(
         "1001",
         "Przedszkole Testowe",
-        new Address("ul. Długa", "Długa", "5", null, "31-147"),
+        new Address("ul. Długa", StreetPrefix.ULICA, "Długa", "5", null, "31-147"),
         "Przedszkole",
         "ogólnodostępna",
         "publiczna",

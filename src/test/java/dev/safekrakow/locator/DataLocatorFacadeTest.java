@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.common.StreetPrefix;
 import dev.safekrakow.domain.model.facility.Facility;
 import dev.safekrakow.domain.model.facility.KidsClub;
 import dev.safekrakow.domain.model.facility.Nursery;
@@ -33,7 +34,8 @@ class DataLocatorFacadeTest {
 
   @Test
   void shouldLocateAllDatasetsAndAggregateUnlocatedReport() {
-    Address address = new Address("ul. Floriańska", "Floriańska", "10", null, "31-021");
+    Address address =
+        new Address("ul. Floriańska", StreetPrefix.ULICA, "Floriańska", "10", null, "31-021");
     KidsClub club = new KidsClub("Klub 1", address, 20);
     Nursery nursery = new Nursery("Żłobek 1", address, 50, NurseryType.MUNICIPAL);
     Park park = new Park("Planty", "Park", "I", 21.0, ParkCategory.CITY);
