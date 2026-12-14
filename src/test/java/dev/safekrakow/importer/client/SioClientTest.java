@@ -2,141 +2,182 @@ package dev.safekrakow.importer.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import dev.safekrakow.domain.model.common.Address;
+import dev.safekrakow.domain.model.facility.Preschool;
 import dev.safekrakow.domain.model.facility.SchoolYear;
-import dev.safekrakow.domain.normalizer.AddressNormalizer;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.SioResourceEndpoint;
+import dev.safekrakow.importer.dto.sio.SioCachedSnapshotDto;
 import dev.safekrakow.importer.dto.sio.SioFileFetchResult;
+import dev.safekrakow.importer.dto.sio.SioResourceMetadataDto;
+import dev.safekrakow.importer.dto.sio.SioResourceMetadataDto.Attributes;
+import dev.safekrakow.importer.dto.sio.SioResourceMetadataDto.Data;
 import dev.safekrakow.importer.exception.IncompleteDataException;
 import dev.safekrakow.importer.parser.sio.SioMetadataJsonParser;
 import dev.safekrakow.importer.parser.sio.xlsx.SioXlsxStreamParser;
-import dev.safekrakow.importer.parser.sio.xlsx.TestXlsxBuilder;
-import dev.safekrakow.storage.LocalSnapshotStore;
-import dev.safekrakow.storage.StorageProperties;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import dev.safekrakow.importer.parser.sio.xlsx.SioXlsxStreamParser.ParsedXlsxStream;
+import dev.safekrakow.storage.SnapshotKey;
+import dev.safekrakow.storage.SnapshotStore;
+import java.io.InputStream;
+import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class SioClientTest {
 
-  @TempDir Path tempDir;
+  private static final SioResourceEndpoint ENDPOINT =
+      new SioResourceEndpoint("https://api.dane.gov.pl/1.4/resources/65015");
+  private static final SnapshotKey KEY_2024 =
+      new SnapshotKey("sio", "przedszkola", "2024-25", "json");
+
+  @Mock private ImportHttpClient httpClient;
+  @Mock private SioMetadataJsonParser metadataJsonParser;
+  @Mock private SioXlsxStreamParser xlsxStreamParser;
+  @Mock private SnapshotStore snapshotStore;
+
+  @InjectMocks private SioClient client;
 
   @Test
-  void shouldSaveSanitizedJsonWithoutContactDataAndReuseOnNextRun() throws IOException {
-    byte[] xlsxBytes =
-        TestXlsxBuilder.build(
-            List.of(
-                List.of(
-                    "Powiat",
-                    "idPodmiot",
-                    "Nazwa placówki",
-                    "Ulica",
-                    "Numer domu",
-                    "Liczba miejsc",
-                    "lba_oddz",
-                    "lba_ucz",
-                    "Telefon",
-                    "Adres e-mail",
-                    "Organ prowadzący"),
-                List.of(
-                    "m. Kraków",
-                    "1001",
-                    "Przedszkole Testowe",
-                    "ul. Długa",
-                    "5",
-                    80,
-                    3,
-                    75,
-                    "12-666-77-88",
-                    "prywatny@kontakt.pl",
-                    "Tajny Organ Prowadzący")));
+  void shouldFetchParseAndCacheSanitizedSnapshotOnCacheMiss() {
+    byte[] xlsxBytes = new byte[] {1, 2, 3, 4};
+    Preschool preschool = samplePreschool();
+    SioResourceMetadataDto metadata =
+        new SioResourceMetadataDto(
+            new Data(
+                "65015",
+                new Attributes(
+                    "Przedszkola",
+                    "https://api.dane.gov.pl/media/sio-2024.xlsx",
+                    null,
+                    4L,
+                    "xlsx",
+                    "2024-12-31")));
 
-    String metadataJson =
-        """
-        {
-          "data": {
-            "id": "65015",
-            "attributes": {
-              "file_url": "https://api.dane.gov.pl/media/sio-2024.xlsx",
-              "file_size": %d
-            }
-          }
-        }
-        """
-            .formatted(xlsxBytes.length);
+    when(snapshotStore.readJson(KEY_2024, SioCachedSnapshotDto.class)).thenReturn(Optional.empty());
+    when(httpClient.fetchText(
+            "przedszkola-2024-25", URI.create("https://api.dane.gov.pl/1.4/resources/65015")))
+        .thenReturn("{\"metadata\":true}");
+    when(metadataJsonParser.parseResponse("przedszkola-2024-25", "{\"metadata\":true}"))
+        .thenReturn(metadata);
+    when(httpClient.fetchBytes(
+            "przedszkola-2024-25", URI.create("https://api.dane.gov.pl/media/sio-2024.xlsx")))
+        .thenReturn(xlsxBytes);
+    when(xlsxStreamParser.parse(
+            eq("przedszkola-2024-25"), eq(SchoolYear.YEAR_2024_2025), any(InputStream.class)))
+        .thenReturn(new ParsedXlsxStream(List.of(preschool), 10));
 
-    RestClient.Builder builder = RestClient.builder();
-    MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
-    JsonMapper jsonMapper = JsonMapper.builder().build();
-    LocalSnapshotStore store =
-        new LocalSnapshotStore(new StorageProperties(tempDir, false), jsonMapper);
-    SioClient client =
-        new SioClient(
-            new ImportHttpClient(builder, 1, 0L),
-            new SioMetadataJsonParser(jsonMapper),
-            new SioXlsxStreamParser(new AddressNormalizer()),
-            store);
+    SioFileFetchResult result =
+        client.fetch("przedszkola-2024-25", SchoolYear.YEAR_2024_2025, ENDPOINT);
 
-    SioResourceEndpoint endpoint =
-        new SioResourceEndpoint("https://api.dane.gov.pl/1.4/resources/65015");
+    assertThat(result.krakowPreschools()).containsExactly(preschool);
+    assertThat(result.totalRows()).isEqualTo(10);
+    assertThat(result.bytesRead()).isEqualTo(4L);
+    assertThat(result.expectedMetadataBytes()).isEqualTo(4L);
 
-    mockServer
-        .expect(requestTo("https://api.dane.gov.pl/1.4/resources/65015"))
-        .andRespond(withSuccess(metadataJson, MediaType.APPLICATION_JSON));
-    mockServer
-        .expect(requestTo("https://api.dane.gov.pl/media/sio-2024.xlsx"))
-        .andRespond(withSuccess(xlsxBytes, MediaType.APPLICATION_OCTET_STREAM));
+    SioCachedSnapshotDto expectedSnapshot =
+        new SioCachedSnapshotDto(
+            "przedszkola-2024-25",
+            SchoolYear.YEAR_2024_2025.label(),
+            10,
+            4L,
+            4L,
+            List.of(preschool));
+    verify(snapshotStore).writeJson(KEY_2024, expectedSnapshot);
+  }
 
-    SioFileFetchResult first =
-        client.fetch("przedszkola-2024-25", SchoolYear.YEAR_2024_2025, endpoint);
-    SioFileFetchResult second =
-        client.fetch("przedszkola-2024-25", SchoolYear.YEAR_2024_2025, endpoint);
+  @Test
+  void shouldReturnCachedSnapshotWithoutCallingHttpOrParsersOnCacheHit() {
+    Preschool preschool = samplePreschool();
+    SioCachedSnapshotDto cached =
+        new SioCachedSnapshotDto(
+            "przedszkola-2024-25",
+            SchoolYear.YEAR_2024_2025.label(),
+            10,
+            4L,
+            4L,
+            List.of(preschool));
+    when(snapshotStore.readJson(KEY_2024, SioCachedSnapshotDto.class))
+        .thenReturn(Optional.of(cached));
 
-    mockServer.verify();
-    assertThat(first.krakowPreschools()).hasSize(1);
-    assertThat(second.krakowPreschools()).isEqualTo(first.krakowPreschools());
+    SioFileFetchResult result =
+        client.fetch("przedszkola-2024-25", SchoolYear.YEAR_2024_2025, ENDPOINT);
 
-    Path savedFile = tempDir.resolve("sio/przedszkola_2024-25.json");
-    assertThat(savedFile).isRegularFile();
-    String savedContent = Files.readString(savedFile, StandardCharsets.UTF_8);
-    assertThat(savedContent)
-        .contains("Przedszkole Testowe")
-        .doesNotContain("12-666-77-88")
-        .doesNotContain("prywatny@kontakt.pl")
-        .doesNotContain("Tajny Organ Prowadzący");
+    assertThat(result.krakowPreschools()).containsExactly(preschool);
+    assertThat(result.totalRows()).isEqualTo(10);
+    verifyNoInteractions(httpClient, metadataJsonParser, xlsxStreamParser);
+    verify(snapshotStore, never()).writeJson(any(), any());
+  }
+
+  @Test
+  void shouldNotCacheWhenDownloadedSizeDoesNotMatchMetadata() {
+    Preschool preschool = samplePreschool();
+    SioResourceMetadataDto metadata =
+        new SioResourceMetadataDto(
+            new Data(
+                "65015",
+                new Attributes(
+                    "Przedszkola",
+                    "https://api.dane.gov.pl/media/sio-2024.xlsx",
+                    null,
+                    999L,
+                    "xlsx",
+                    "2024-12-31")));
+
+    when(snapshotStore.readJson(KEY_2024, SioCachedSnapshotDto.class)).thenReturn(Optional.empty());
+    when(httpClient.fetchText(
+            "przedszkola-2024-25", URI.create("https://api.dane.gov.pl/1.4/resources/65015")))
+        .thenReturn("{}");
+    when(metadataJsonParser.parseResponse("przedszkola-2024-25", "{}")).thenReturn(metadata);
+    when(httpClient.fetchBytes(
+            "przedszkola-2024-25", URI.create("https://api.dane.gov.pl/media/sio-2024.xlsx")))
+        .thenReturn(new byte[] {1, 2, 3, 4});
+    when(xlsxStreamParser.parse(
+            eq("przedszkola-2024-25"), eq(SchoolYear.YEAR_2024_2025), any(InputStream.class)))
+        .thenReturn(new ParsedXlsxStream(List.of(preschool), 10));
+
+    client.fetch("przedszkola-2024-25", SchoolYear.YEAR_2024_2025, ENDPOINT);
+
+    verify(snapshotStore, never()).writeJson(any(), any());
   }
 
   @Test
   void shouldThrowIncompleteDataExceptionWhenMetadataHasNoFileUrl() {
-    RestClient.Builder builder = RestClient.builder();
-    MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
-    JsonMapper jsonMapper = JsonMapper.builder().build();
-    LocalSnapshotStore store =
-        new LocalSnapshotStore(new StorageProperties(tempDir, false), jsonMapper);
-    SioClient client =
-        new SioClient(
-            new ImportHttpClient(builder, 1, 0L),
-            new SioMetadataJsonParser(jsonMapper),
-            new SioXlsxStreamParser(new AddressNormalizer()),
-            store);
+    SnapshotKey key2025 = new SnapshotKey("sio", "przedszkola", "2025-26", "json");
+    when(snapshotStore.readJson(key2025, SioCachedSnapshotDto.class)).thenReturn(Optional.empty());
+    when(httpClient.fetchText(
+            "przedszkola", URI.create("https://api.dane.gov.pl/1.4/resources/65015")))
+        .thenReturn("{}");
+    when(metadataJsonParser.parseResponse("przedszkola", "{}"))
+        .thenReturn(
+            new SioResourceMetadataDto(
+                new Data("65015", new Attributes(null, null, null, null, null, null))));
 
-    SioResourceEndpoint endpoint =
-        new SioResourceEndpoint("https://api.dane.gov.pl/1.4/resources/missing");
-    mockServer
-        .expect(requestTo("https://api.dane.gov.pl/1.4/resources/missing"))
-        .andRespond(withSuccess("{\"data\":{\"attributes\":{}}}", MediaType.APPLICATION_JSON));
-
-    assertThatThrownBy(() -> client.fetch("przedszkola", SchoolYear.YEAR_2025_2026, endpoint))
+    assertThatThrownBy(() -> client.fetch("przedszkola", SchoolYear.YEAR_2025_2026, ENDPOINT))
         .isInstanceOf(IncompleteDataException.class);
+    verify(snapshotStore, never()).writeJson(any(), any());
+  }
+
+  private static Preschool samplePreschool() {
+    return new Preschool(
+        "1001",
+        "Przedszkole Testowe",
+        new Address("ul. Długa", "Długa", "5", null, "31-147"),
+        "Przedszkole",
+        "ogólnodostępna",
+        "publiczna",
+        Map.of());
   }
 }

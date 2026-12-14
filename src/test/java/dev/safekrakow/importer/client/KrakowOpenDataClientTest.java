@@ -1,69 +1,82 @@
 package dev.safekrakow.importer.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import dev.safekrakow.importer.config.ImportEndpointsProperties;
 import dev.safekrakow.importer.config.ImportEndpointsProperties.KrakowTableEndpoint;
-import dev.safekrakow.storage.LocalSnapshotStore;
-import dev.safekrakow.storage.StorageProperties;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
+import dev.safekrakow.storage.SnapshotKey;
+import dev.safekrakow.storage.SnapshotStore;
+import java.net.URI;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class KrakowOpenDataClientTest {
 
-  @TempDir Path tempDir;
+  private static final KrakowTableEndpoint ENDPOINT =
+      new KrakowTableEndpoint(
+          "https://api.um.krakow.pl/kluby/v1", "kluby-dzieciece", "Kluby_dzieciece", "2025-12-31");
+  private static final SnapshotKey DATA_KEY =
+      new SnapshotKey("krakow", "kluby-dzieciece", "2025-12-31", "json");
+  private static final SnapshotKey META_KEY =
+      new SnapshotKey("krakow", "kluby-dzieciece-metadata", "2025-12-31", "json");
 
-  @Test
-  void shouldFetchFixturesOnceCacheToDiskAndReuseOffline() throws IOException {
-    String dataFixture =
-        new ClassPathResource("fixtures/kids-clubs.json")
-            .getContentAsString(StandardCharsets.UTF_8);
-    String metaFixture =
-        new ClassPathResource("fixtures/kids-clubs-metadata.json")
-            .getContentAsString(StandardCharsets.UTF_8);
+  @Mock private ImportHttpClient httpClient;
+  @Mock private SnapshotStore snapshotStore;
 
-    RestClient.Builder builder = RestClient.builder();
-    MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
-    ImportHttpClient httpClient = new ImportHttpClient(builder, 1, 0L);
+  private KrakowOpenDataClient client;
 
-    KrakowTableEndpoint endpoint =
-        new KrakowTableEndpoint(
-            "https://api.um.krakow.pl/kluby/v1",
-            "kluby-dzieciece",
-            "Kluby_dzieciece",
-            "2025-12-31");
+  @BeforeEach
+  void setUp() {
     ImportEndpointsProperties properties =
         new ImportEndpointsProperties(
-            100000, endpoint, null, null, null, null, null, null, null, null, null, null, null);
+            100000, ENDPOINT, null, null, null, null, null, null, null, null, null, null, null);
+    client = new KrakowOpenDataClient(httpClient, properties, snapshotStore);
+  }
 
-    LocalSnapshotStore store =
-        new LocalSnapshotStore(new StorageProperties(tempDir, false), JsonMapper.builder().build());
-    KrakowOpenDataClient client = new KrakowOpenDataClient(httpClient, properties, store);
+  @Test
+  void shouldFetchFromHttpAndWriteSnapshotsOnCacheMiss() {
+    when(snapshotStore.read(DATA_KEY)).thenReturn(Optional.empty());
+    when(snapshotStore.read(META_KEY)).thenReturn(Optional.empty());
+    when(httpClient.fetchText(
+            "kluby-dzieciece",
+            URI.create("https://api.um.krakow.pl/kluby/v1/kluby-dzieciece?$first=100000")))
+        .thenReturn("{\"value\":[{\"id\":1}]}");
+    when(httpClient.fetchText(
+            "kluby-dzieciece", URI.create("https://api.um.krakow.pl/kluby/v1/metadata")))
+        .thenReturn("{\"value\":[{\"obiekt\":\"Kluby_dzieciece\",\"rekordy\":1}]}");
 
-    mockServer
-        .expect(requestTo("https://api.um.krakow.pl/kluby/v1/kluby-dzieciece?$first=100000"))
-        .andRespond(withSuccess(dataFixture, MediaType.APPLICATION_JSON));
-    mockServer
-        .expect(requestTo("https://api.um.krakow.pl/kluby/v1/metadata"))
-        .andRespond(withSuccess(metaFixture, MediaType.APPLICATION_JSON));
+    KrakowOpenDataPayload payload = client.fetch("kluby-dzieciece", ENDPOINT);
 
-    KrakowOpenDataPayload first = client.fetch("kluby-dzieciece", endpoint);
-    KrakowOpenDataPayload second = client.fetch("kluby-dzieciece", endpoint);
+    assertThat(payload.sourceName()).isEqualTo("kluby-dzieciece");
+    assertThat(payload.expectedObjectName()).isEqualTo("Kluby_dzieciece");
+    assertThat(payload.dataJson()).isEqualTo("{\"value\":[{\"id\":1}]}");
+    assertThat(payload.metadataJson())
+        .isEqualTo("{\"value\":[{\"obiekt\":\"Kluby_dzieciece\",\"rekordy\":1}]}");
 
-    mockServer.verify();
-    assertThat(first.dataJson()).isEqualTo(dataFixture);
-    assertThat(second).isEqualTo(first);
-    assertThat(tempDir.resolve("krakow/kluby-dzieciece_2025-12-31.json")).isRegularFile();
-    assertThat(tempDir.resolve("krakow/kluby-dzieciece-metadata_2025-12-31.json")).isRegularFile();
+    verify(snapshotStore).write(DATA_KEY, payload.dataJson());
+    verify(snapshotStore).write(META_KEY, payload.metadataJson());
+  }
+
+  @Test
+  void shouldReturnCachedPayloadWithoutCallingHttpClientOnCacheHit() {
+    when(snapshotStore.read(DATA_KEY)).thenReturn(Optional.of("{\"value\":[]}"));
+    when(snapshotStore.read(META_KEY)).thenReturn(Optional.of("{\"value\":[{\"rekordy\":0}]}"));
+
+    KrakowOpenDataPayload payload = client.fetch("kluby-dzieciece", ENDPOINT);
+
+    assertThat(payload.dataJson()).isEqualTo("{\"value\":[]}");
+    assertThat(payload.metadataJson()).isEqualTo("{\"value\":[{\"rekordy\":0}]}");
+    verifyNoInteractions(httpClient);
+    verify(snapshotStore, never()).write(any(), any());
   }
 }

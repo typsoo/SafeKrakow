@@ -1,46 +1,55 @@
 package dev.safekrakow.importer.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import dev.safekrakow.importer.config.ImportEndpointsProperties.MsipDistrictsEndpoint;
-import dev.safekrakow.storage.LocalSnapshotStore;
-import dev.safekrakow.storage.StorageProperties;
-import java.nio.file.Path;
+import dev.safekrakow.storage.SnapshotKey;
+import dev.safekrakow.storage.SnapshotStore;
+import java.net.URI;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
-import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class MsipClientTest {
 
-  @TempDir Path tempDir;
+  private static final MsipDistrictsEndpoint ENDPOINT =
+      new MsipDistrictsEndpoint("https://msip.um.krakow.pl/districts", 18, "2025-12-31");
+  private static final SnapshotKey KEY = new SnapshotKey("msip", "dzielnice", "2025-12-31", "json");
+
+  @Mock private ImportHttpClient httpClient;
+  @Mock private SnapshotStore snapshotStore;
+
+  @InjectMocks private MsipClient client;
 
   @Test
-  void shouldFetchFromHttpOnceAndReuseLocalSnapshotOnNextCall() {
-    RestClient.Builder builder = RestClient.builder();
-    MockRestServiceServer mockServer = MockRestServiceServer.bindTo(builder).build();
-    ImportHttpClient httpClient = new ImportHttpClient(builder, 1, 0L);
-    LocalSnapshotStore store =
-        new LocalSnapshotStore(new StorageProperties(tempDir, false), JsonMapper.builder().build());
-    MsipClient client = new MsipClient(httpClient, store);
+  void shouldFetchFromHttpAndSaveSnapshotOnCacheMiss() {
+    when(snapshotStore.read(KEY)).thenReturn(Optional.empty());
+    when(httpClient.fetchText("dzielnice", URI.create("https://msip.um.krakow.pl/districts")))
+        .thenReturn("{\"features\":[]}");
 
-    MsipDistrictsEndpoint endpoint =
-        new MsipDistrictsEndpoint("https://msip.um.krakow.pl/districts", 18, "2025-12-31");
+    String result = client.fetch("dzielnice", ENDPOINT);
 
-    mockServer
-        .expect(requestTo("https://msip.um.krakow.pl/districts"))
-        .andRespond(withSuccess("{\"features\":[]}", MediaType.APPLICATION_JSON));
+    assertThat(result).isEqualTo("{\"features\":[]}");
+    verify(snapshotStore).write(KEY, "{\"features\":[]}");
+  }
 
-    String first = client.fetch("dzielnice", endpoint);
-    String second = client.fetch("dzielnice", endpoint);
+  @Test
+  void shouldReturnCachedSnapshotWithoutCallingHttpOnCacheHit() {
+    when(snapshotStore.read(KEY)).thenReturn(Optional.of("{\"features\":[1]}"));
 
-    mockServer.verify();
-    assertThat(first).isEqualTo("{\"features\":[]}");
-    assertThat(second).isEqualTo(first);
-    assertThat(tempDir.resolve("msip/dzielnice_2025-12-31.json")).isRegularFile();
+    String result = client.fetch("dzielnice", ENDPOINT);
+
+    assertThat(result).isEqualTo("{\"features\":[1]}");
+    verifyNoInteractions(httpClient);
+    verify(snapshotStore, never()).write(any(), any());
   }
 }
