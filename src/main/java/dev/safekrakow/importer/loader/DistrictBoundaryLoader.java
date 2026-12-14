@@ -28,11 +28,6 @@ public class DistrictBoundaryLoader implements DataLoader<DistrictBoundary> {
   private final ImportEndpointsProperties properties;
 
   @Override
-  public String sourceName() {
-    return SOURCE_NAME;
-  }
-
-  @Override
   public List<DistrictBoundary> load() {
     MsipDistrictsEndpoint endpoint = properties.msipDistricts();
     String json = client.fetch(SOURCE_NAME, endpoint);

@@ -18,17 +18,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class PreschoolLoader implements DataLoader<Preschool> {
 
-  private static final String SOURCE_NAME = "przedszkola";
-
   private final SioClient client;
   private final CompletenessValidator<SioCompletenessCheck> completenessValidator;
   private final PreschoolMerger preschoolMerger;
   private final ImportEndpointsProperties properties;
-
-  @Override
-  public String sourceName() {
-    return SOURCE_NAME;
-  }
 
   @Override
   public List<Preschool> load() {

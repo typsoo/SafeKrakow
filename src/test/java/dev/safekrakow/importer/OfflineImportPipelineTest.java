@@ -1,6 +1,7 @@
 package dev.safekrakow.importer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import dev.safekrakow.domain.model.ImportedDataset;
 import dev.safekrakow.domain.model.common.Address;
@@ -22,6 +23,7 @@ import dev.safekrakow.importer.config.ImportEndpointsProperties.SioResourceEndpo
 import dev.safekrakow.importer.dto.sio.SioCachedSnapshotDto;
 import dev.safekrakow.importer.loader.DistrictBoundaryLoader;
 import dev.safekrakow.importer.loader.KidsClubLoader;
+import dev.safekrakow.importer.loader.KrakowTableLoader;
 import dev.safekrakow.importer.loader.NurseryLoader;
 import dev.safekrakow.importer.loader.ParkLoader;
 import dev.safekrakow.importer.loader.PreschoolLoader;
@@ -40,20 +42,23 @@ import dev.safekrakow.storage.LocalSnapshotStore;
 import dev.safekrakow.storage.SnapshotKey;
 import dev.safekrakow.storage.StorageProperties;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
+@ExtendWith(MockitoExtension.class)
 class OfflineImportPipelineTest {
 
   @TempDir Path tempDir;
+  @Mock private ImportHttpClient httpClient;
 
   @Test
   void shouldImportAllDatasetsCompletelyOfflineFromSavedFixtures() throws IOException {
@@ -63,54 +68,30 @@ class OfflineImportPipelineTest {
 
     seedSavedSnapshots(store);
 
-    ImportHttpClient forbiddenNetworkClient =
-        new ImportHttpClient(RestClient.builder()) {
-          @Override
-          public String fetchText(String sourceName, URI uri) {
-            throw new AssertionError("Network call must not happen during offline test: " + uri);
-          }
-
-          @Override
-          public byte[] fetchBytes(String sourceName, URI uri) {
-            throw new AssertionError("Network call must not happen during offline test: " + uri);
-          }
-        };
-
     ImportEndpointsProperties properties = buildProperties();
     AddressNormalizer normalizer = new AddressNormalizer();
-    KrakowOpenDataClient krakowClient =
-        new KrakowOpenDataClient(forbiddenNetworkClient, properties, store);
-    MsipClient msipClient = new MsipClient(forbiddenNetworkClient, store);
+    KrakowOpenDataClient krakowClient = new KrakowOpenDataClient(httpClient, properties, store);
+    MsipClient msipClient = new MsipClient(httpClient, store);
     SioClient sioClient =
         new SioClient(
-            forbiddenNetworkClient,
+            httpClient,
             new SioMetadataJsonParser(jsonMapper),
             new SioXlsxStreamParser(normalizer),
             store);
 
-    KrakowJsonParser krakowJsonParser = new KrakowJsonParser(jsonMapper);
-    KrakowOpenDataCompletenessValidator krakowValidator = new KrakowOpenDataCompletenessValidator();
+    KrakowTableLoader krakowTableLoader =
+        new KrakowTableLoader(
+            krakowClient,
+            new KrakowJsonParser(jsonMapper),
+            new KrakowOpenDataCompletenessValidator());
 
     KidsClubLoader kidsClubLoader =
-        new KidsClubLoader(
-            krakowClient,
-            krakowJsonParser,
-            new KidsClubParser(normalizer),
-            krakowValidator,
-            properties);
+        new KidsClubLoader(krakowTableLoader, new KidsClubParser(normalizer), properties);
     NurseryLoader nurseryLoader =
-        new NurseryLoader(
-            krakowClient,
-            krakowJsonParser,
-            new NurseryParser(normalizer),
-            krakowValidator,
-            properties);
-    ParkLoader parkLoader =
-        new ParkLoader(
-            krakowClient, krakowJsonParser, new ParkParser(), krakowValidator, properties);
+        new NurseryLoader(krakowTableLoader, new NurseryParser(normalizer), properties);
+    ParkLoader parkLoader = new ParkLoader(krakowTableLoader, new ParkParser(), properties);
     ResidentLoader residentLoader =
-        new ResidentLoader(
-            krakowClient, krakowJsonParser, new ResidentParser(), krakowValidator, properties);
+        new ResidentLoader(krakowTableLoader, new ResidentParser(), properties);
     DistrictBoundaryLoader districtBoundaryLoader =
         new DistrictBoundaryLoader(
             msipClient,
@@ -133,13 +114,6 @@ class OfflineImportPipelineTest {
 
     ImportedDataset dataset = facade.importAll();
 
-    assertThat(kidsClubLoader.sourceName()).isEqualTo("kluby-dzieciece");
-    assertThat(nurseryLoader.sourceName()).isEqualTo("zlobki");
-    assertThat(parkLoader.sourceName()).isEqualTo("parki");
-    assertThat(residentLoader.sourceName()).isEqualTo("mieszkancy");
-    assertThat(districtBoundaryLoader.sourceName()).isEqualTo("dzielnice");
-    assertThat(preschoolLoader.sourceName()).isEqualTo("przedszkola");
-
     assertThat(dataset.kidsClubs()).hasSize(2);
     assertThat(dataset.nurseries()).hasSize(3);
     assertThat(dataset.parks()).hasSize(4);
@@ -149,6 +123,7 @@ class OfflineImportPipelineTest {
     assertThat(dataset.preschools()).hasSize(1);
     assertThat(dataset.preschools().getFirst().yearlyStats())
         .containsOnlyKeys(SchoolYear.YEAR_2024_2025, SchoolYear.YEAR_2025_2026);
+    verifyNoInteractions(httpClient);
   }
 
   private static void seedSavedSnapshots(LocalSnapshotStore store) throws IOException {
