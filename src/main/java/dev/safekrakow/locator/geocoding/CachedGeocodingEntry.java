@@ -3,26 +3,41 @@ package dev.safekrakow.locator.geocoding;
 import dev.safekrakow.domain.model.msip.Point2D;
 
 public record CachedGeocodingEntry(
-    boolean found, Boolean error, Double x, Double y, Double accuracy, String details) {
+    Status status, Double x, Double y, Double accuracy, String details) {
+
+  public enum Status {
+    FOUND,
+    NOT_FOUND,
+    ERROR
+  }
 
   static CachedGeocodingEntry fromResult(GeocodingResult result) {
     return switch (result) {
       case GeocodingResult.Found(Point2D coordinates, double accuracy) ->
-          new CachedGeocodingEntry(true, false, coordinates.x(), coordinates.y(), accuracy, null);
+          new CachedGeocodingEntry(Status.FOUND, coordinates.x(), coordinates.y(), accuracy, null);
       case GeocodingResult.NotFound(String details) ->
-          new CachedGeocodingEntry(false, false, null, null, null, details);
-      case GeocodingResult.Error(String details) ->
-          new CachedGeocodingEntry(false, true, null, null, null, details);
+          new CachedGeocodingEntry(Status.NOT_FOUND, null, null, null, details);
+      case GeocodingResult.Error(String details, _) ->
+          new CachedGeocodingEntry(Status.ERROR, null, null, null, details);
     };
   }
 
   GeocodingResult toResult() {
-    if (found && x != null && y != null) {
-      return new GeocodingResult.Found(new Point2D(x, y), accuracy == null ? 1.0 : accuracy);
+    if (status == null) {
+      return new GeocodingResult.NotFound(details == null ? "Cached not found" : details);
     }
-    if (Boolean.TRUE.equals(error)) {
-      return new GeocodingResult.Error(details == null ? "Cached geocoding error" : details);
-    }
-    return new GeocodingResult.NotFound(details == null ? "Cached not found" : details);
+    return switch (status) {
+      case FOUND -> {
+        if (x == null || y == null) {
+          yield new GeocodingResult.Error(
+              details == null ? "Corrupted cached coordinates" : details);
+        }
+        yield new GeocodingResult.Found(new Point2D(x, y), accuracy == null ? 1.0 : accuracy);
+      }
+      case ERROR ->
+          new GeocodingResult.Error(details == null ? "Cached geocoding error" : details, true);
+      case NOT_FOUND ->
+          new GeocodingResult.NotFound(details == null ? "Cached not found" : details);
+    };
   }
 }

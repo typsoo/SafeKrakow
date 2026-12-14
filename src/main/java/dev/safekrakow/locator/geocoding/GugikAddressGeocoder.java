@@ -67,7 +67,7 @@ public class GugikAddressGeocoder implements AddressGeocoder {
     } catch (JacksonException ex) {
       log.warn("Failed to parse GUGiK UUG JSON for '{}': {}", query, ex.getMessage());
       return new GeocodingResult.Error(
-          "Failed to parse GUGiK response for '%s': %s".formatted(query, ex.getMessage()));
+          "Failed to parse GUGiK response for '%s': %s".formatted(query, ex.getMessage()), true);
     }
 
     return extractResult(query, response);
@@ -108,7 +108,7 @@ public class GugikAddressGeocoder implements AddressGeocoder {
     Double y = parseDouble(best.y());
     if (x == null || y == null || !Double.isFinite(x) || !Double.isFinite(y)) {
       return new GeocodingResult.Error(
-          "Invalid GUGiK coordinates [%s, %s] for '%s'".formatted(best.x(), best.y(), query));
+          "Invalid GUGiK coordinates [%s, %s] for '%s'".formatted(best.x(), best.y(), query), true);
     }
 
     return new GeocodingResult.Found(new Point2D(x, y), accuracy);

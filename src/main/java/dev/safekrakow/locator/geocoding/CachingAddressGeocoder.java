@@ -4,10 +4,11 @@ import dev.safekrakow.domain.model.common.Address;
 import dev.safekrakow.storage.SnapshotKey;
 import dev.safekrakow.storage.SnapshotStore;
 import dev.safekrakow.storage.StorageException;
+import jakarta.annotation.PreDestroy;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
@@ -23,21 +24,28 @@ public class CachingAddressGeocoder implements AddressGeocoder {
       new SnapshotKey("geocoding", "gugik-addresses", "cache", "json");
   private static final TypeReference<Map<String, CachedGeocodingEntry>> CACHE_TYPE =
       new TypeReference<>() {};
+  private static final int DEFAULT_FLUSH_INTERVAL = 50;
 
   private final AddressGeocoder delegate;
   private final SnapshotStore snapshotStore;
-  private final Object lock = new Object();
+  private final int flushInterval;
 
   private Map<String, CachedGeocodingEntry> cache;
+  private int pendingWrites;
 
   @Autowired
   public CachingAddressGeocoder(GugikAddressGeocoder delegate, SnapshotStore snapshotStore) {
-    this((AddressGeocoder) delegate, snapshotStore);
+    this((AddressGeocoder) delegate, snapshotStore, DEFAULT_FLUSH_INTERVAL);
   }
 
   CachingAddressGeocoder(AddressGeocoder delegate, SnapshotStore snapshotStore) {
+    this(delegate, snapshotStore, DEFAULT_FLUSH_INTERVAL);
+  }
+
+  CachingAddressGeocoder(AddressGeocoder delegate, SnapshotStore snapshotStore, int flushInterval) {
     this.delegate = delegate;
     this.snapshotStore = snapshotStore;
+    this.flushInterval = Math.max(1, flushInterval);
   }
 
   @Override
@@ -49,50 +57,54 @@ public class CachingAddressGeocoder implements AddressGeocoder {
 
     Map<String, CachedGeocodingEntry> entries = getOrLoadCache();
     CachedGeocodingEntry cached = entries.get(key);
-    if (cached != null) {
+    if (cached != null && cached.status() != null) {
       return cached.toResult();
     }
 
     GeocodingResult result = delegate.geocode(address);
     if (isCacheable(result)) {
       entries.put(key, CachedGeocodingEntry.fromResult(result));
-      persistCache(entries);
+      pendingWrites++;
+      if (pendingWrites >= flushInterval) {
+        flush();
+      }
     }
     return result;
+  }
+
+  @Override
+  @PreDestroy
+  public void flush() {
+    if (cache == null || pendingWrites == 0) {
+      return;
+    }
+    try {
+      snapshotStore.writeJson(CACHE_KEY, new TreeMap<>(cache));
+      pendingWrites = 0;
+    } catch (StorageException ex) {
+      log.warn("Failed to persist geocoding cache: {}", ex.getMessage());
+    }
   }
 
   private static boolean isCacheable(GeocodingResult result) {
     return switch (result) {
       case GeocodingResult.Found _, GeocodingResult.NotFound _ -> true;
-      case GeocodingResult.Error(String details) ->
-          details != null && details.startsWith("Failed to parse GUGiK response");
+      case GeocodingResult.Error(_, boolean cacheable) -> cacheable;
     };
   }
 
   private Map<String, CachedGeocodingEntry> getOrLoadCache() {
-    synchronized (lock) {
-      if (cache != null) {
-        return cache;
-      }
-      Map<String, CachedGeocodingEntry> loaded = new ConcurrentHashMap<>();
-      try {
-        snapshotStore.readJson(CACHE_KEY, CACHE_TYPE).ifPresent(loaded::putAll);
-      } catch (StorageException ex) {
-        log.warn("Failed to load geocoding cache, starting fresh: {}", ex.getMessage());
-      }
-      cache = loaded;
+    if (cache != null) {
       return cache;
     }
-  }
-
-  private void persistCache(Map<String, CachedGeocodingEntry> entries) {
-    synchronized (lock) {
-      try {
-        snapshotStore.writeJson(CACHE_KEY, new TreeMap<>(entries));
-      } catch (StorageException ex) {
-        log.warn("Failed to persist geocoding cache: {}", ex.getMessage());
-      }
+    Map<String, CachedGeocodingEntry> loaded = new HashMap<>();
+    try {
+      snapshotStore.readJson(CACHE_KEY, CACHE_TYPE).ifPresent(loaded::putAll);
+    } catch (StorageException ex) {
+      log.warn("Failed to load geocoding cache, starting fresh: {}", ex.getMessage());
     }
+    cache = loaded;
+    return cache;
   }
 
   static String buildCacheKey(Address address) {

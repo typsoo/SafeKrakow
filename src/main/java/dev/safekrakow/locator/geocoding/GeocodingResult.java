@@ -9,5 +9,10 @@ public sealed interface GeocodingResult
 
   record NotFound(String details) implements GeocodingResult {}
 
-  record Error(String details) implements GeocodingResult {}
+  record Error(String details, boolean cacheable) implements GeocodingResult {
+
+    public Error(String details) {
+      this(details, false);
+    }
+  }
 }

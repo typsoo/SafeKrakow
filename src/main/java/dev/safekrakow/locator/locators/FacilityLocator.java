@@ -49,9 +49,13 @@ public class FacilityLocator implements Locator<Facility, LocatedFacility<Facili
     List<LocatedFacility<Facility>> located = new ArrayList<>();
     List<UnlocatedItem<Facility>> unlocated = new ArrayList<>();
 
-    facilities.stream()
-        .filter(Objects::nonNull)
-        .forEach(facility -> locateSingle(facility, safeDistricts, located, unlocated));
+    try {
+      facilities.stream()
+          .filter(Objects::nonNull)
+          .forEach(facility -> locateSingle(facility, safeDistricts, located, unlocated));
+    } finally {
+      addressGeocoder.flush();
+    }
 
     log.info(
         "Located {}/{} facilities ({} skipped)",
@@ -99,7 +103,7 @@ public class FacilityLocator implements Locator<Facility, LocatedFacility<Facili
             new UnlocatedItem<>(
                 facility, null, LocationFailureReason.GEOCODING_NOT_FOUND, details));
       }
-      case GeocodingResult.Error(String details) -> {
+      case GeocodingResult.Error(String details, _) -> {
         log.warn(SKIPPING_LOG_TEMPLATE, facility.categoryLabel(), facility.name(), details);
         unlocated.add(
             new UnlocatedItem<>(facility, null, LocationFailureReason.GEOCODING_ERROR, details));
